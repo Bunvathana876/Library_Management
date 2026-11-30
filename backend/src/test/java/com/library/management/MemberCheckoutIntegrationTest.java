@@ -63,10 +63,13 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
         return json.readTree(result.andReturn().getResponse().getContentAsString());
     }
 
+    @Autowired TestRegistrationMail mailbox;
     Reader register() throws Exception {
         String email = UUID.randomUUID() + "@checkout.test";
         postJson("/api/auth/register", Map.of("fullName", "Checkout Reader", "email", email, "password", PASSWORD), null)
-            .andExpect(status().isCreated());
+            .andExpect(status().isAccepted());
+        postJson("/api/auth/verify", Map.of("token",mailbox.token(email),"fullName","Checkout Reader","password",PASSWORD),null)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
         var login = postJson("/api/auth/login", Map.of("email", email, "password", PASSWORD), null)
             .andExpect(status().isOk());
         return new Reader(email, body(login).get("accessToken").asString(), members.findByEmailIgnoreCase(email).orElseThrow().getId());
@@ -80,6 +83,85 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
 
     ResultActions borrow(Reader reader, long bookId) throws Exception {
         return postJson("/api/me/loans", Map.of("bookId", bookId), reader.token());
+    }
+
+    @Test
+    void suggestionsReachStaffAndNotifyEachRequestingReaderOfTheExactNewBook() throws Exception {
+        Reader reader = register(), second = register(), unrelated = register();
+        String title = "Suggestion " + UUID.randomUUID();
+        var request = Map.of("title", title, "author", "Reader Author");
+        String submit = "/api/me/book-suggestions";
+        postJson(submit, request, null).andExpect(status().isUnauthorized());
+        postJson(submit, Map.of("title", title, "author", " "), reader.token()).andExpect(status().isBadRequest());
+        for (Reader requester : List.of(reader, reader, second)) {
+            postJson(submit, request, requester.token()).andExpect(status().isNoContent());
+        }
+        mvc.perform(get("/api/book-suggestions").header("Authorization", "Bearer " + reader.token()))
+            .andExpect(status().isForbidden());
+        var inbox = body(mvc.perform(get("/api/book-suggestions").header("Authorization", "Bearer " + staffToken))
+            .andExpect(status().isOk()));
+        var item = inbox.valueStream().filter(row -> row.get("title").asString().equals(title)).findFirst().orElseThrow();
+        mvc.perform(get(submit)).andExpect(status().isUnauthorized());
+        mvc.perform(get(submit).header("Authorization", "Bearer " + reader.token()))
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].status").value("PENDING"));
+        mvc.perform(get(submit).header("Authorization", "Bearer " + unrelated.token()))
+            .andExpect(jsonPath("$.length()").value(0));
+        var correctedBook = Map.of("title", title + " (revised)", "author", "Reader Author", "publicationYear", 2026);
+        String add = "/api/books?suggestionId=" + item.get("id").asLong();
+        long id = body(postJson(add, correctedBook, staffToken).andExpect(status().isCreated())).get("id").asLong();
+        postJson(add, correctedBook, staffToken).andExpect(status().isConflict());
+        for (Reader requester : List.of(reader, second)) {
+            mvc.perform(get(submit).header("Authorization", "Bearer " + requester.token()))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("ADDED"))
+                .andExpect(jsonPath("$[0].title").value(title + " (revised)"))
+                .andExpect(jsonPath("$[0].bookId").value(id));
+            mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + requester.token()))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].type").value("SUGGESTED_BOOK_ADDED"))
+                .andExpect(jsonPath("$.items[0].bookId").value(id));
+        }
+        mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + unrelated.token()))
+            .andExpect(jsonPath("$.items.length()").value(0));
+        borrow(reader, id).andExpect(status().isCreated());
+
+        postJson(submit, request, unrelated.token()).andExpect(status().isNoContent());
+        postJson("/api/books", Map.of("title", title, "author", "Other Author", "publicationYear", 2026), staffToken)
+            .andExpect(status().isCreated());
+        mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + unrelated.token()))
+            .andExpect(jsonPath("$.items.length()").value(0));
+        long matching = body(postJson("/api/books", Map.of("title", title.toUpperCase(java.util.Locale.ROOT),
+            "author", "Reader Author", "publicationYear", 2026), staffToken).andExpect(status().isCreated())).get("id").asLong();
+        mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + unrelated.token()))
+            .andExpect(jsonPath("$.items[0].bookId").value(matching));
+        postJson(submit, request, unrelated.token()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void wantToReadIsPrivatePersistentAndIndependentOfCirculation() throws Exception {
+        Reader reader = register();
+        Reader other = register();
+        long bookId = book(1);
+        String list = "/api/me/want-to-read";
+        String item = list + "/" + bookId;
+        String auth = "Bearer " + reader.token();
+
+        mvc.perform(put(item)).andExpect(status().isUnauthorized());
+        mvc.perform(put(list + "/" + Long.MAX_VALUE).header("Authorization", auth)).andExpect(status().isNotFound());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(item).header("Authorization", auth)).andExpect(status().isNoContent());
+        }
+        mvc.perform(delete(item).header("Authorization", "Bearer " + other.token())).andExpect(status().isNoContent());
+        mvc.perform(get(list).header("Authorization", "Bearer " + other.token())).andExpect(content().json("[]"));
+        mvc.perform(get(list).header("Authorization", auth)).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(bookId)).andExpect(jsonPath("$[0].available").value(true));
+        borrow(other, bookId).andExpect(status().isCreated());
+        mvc.perform(get(list).header("Authorization", auth)).andExpect(jsonPath("$[0].available").value(false));
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(delete(item).header("Authorization", auth)).andExpect(status().isNoContent());
+        }
+        mvc.perform(get(list).header("Authorization", auth)).andExpect(content().json("[]"));
     }
 
     @Test

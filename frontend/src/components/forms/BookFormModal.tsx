@@ -23,7 +23,7 @@ import { ErrorSummary, type SummaryErrorItem } from '@/components/ui/ErrorSummar
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/context/ToastContext';
-import type { Book, BookMetadataResponse } from '@/types/api';
+import type { Book, BookSuggestion, BookMetadataResponse } from '@/types/api';
 import { ApiError, formatApiErrorMessage } from '@/utils/errors';
 import { installFormValidationAria } from '@/utils/formValidation';
 import {
@@ -36,6 +36,7 @@ import {
 interface BookFormModalProps {
   open: boolean;
   editingBook: Book | null;
+  suggestion?: BookSuggestion | null;
   onClose: () => void;
   onSaved: (book: Book) => void;
 }
@@ -66,7 +67,7 @@ const EMPTY_FLAGS: AutofilledFlags = {
   coverUrl: false,
 };
 
-export function BookFormModal({ open, editingBook, onClose, onSaved }: BookFormModalProps) {
+export function BookFormModal({ open, editingBook, suggestion, onClose, onSaved }: BookFormModalProps) {
   const { notify } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const isbnInputRef = useRef<HTMLInputElement>(null);
@@ -147,8 +148,8 @@ export function BookFormModal({ open, editingBook, onClose, onSaved }: BookFormM
     skipNextDebounceIsbnRef.current = null;
 
     setIsbn(editingBook?.isbn ?? '');
-    setTitle(editingBook?.title ?? '');
-    setAuthor(editingBook?.author ?? '');
+    setTitle(editingBook?.title ?? suggestion?.title ?? '');
+    setAuthor(editingBook?.author ?? suggestion?.author ?? '');
     setPublicationYear(editingBook ? String(editingBook.publicationYear) : currentYear);
     setPublisher(editingBook?.publisher ?? '');
     setCoverUrl(editingBook?.coverUrl ?? '');
@@ -173,7 +174,7 @@ export function BookFormModal({ open, editingBook, onClose, onSaved }: BookFormM
     if (formRef.current) {
       return installFormValidationAria(formRef.current);
     }
-  }, [open, editingBook, cancelPendingLookup]);
+  }, [open, editingBook, suggestion, cancelPendingLookup]);
 
   useEffect(() => {
     return () => {
@@ -533,7 +534,9 @@ export function BookFormModal({ open, editingBook, onClose, onSaved }: BookFormM
 
       const saved = editingBook
         ? await booksApi.updateBook(editingBook.id, payload)
-        : await booksApi.createBook(payload);
+        : suggestion
+          ? await booksApi.createBook(payload, suggestion.id)
+          : await booksApi.createBook(payload);
 
       onSaved(saved);
       onClose();

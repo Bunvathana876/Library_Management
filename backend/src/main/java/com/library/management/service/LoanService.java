@@ -352,8 +352,7 @@ public class LoanService {
             .findByIdForUpdate(loanId)
             .orElseThrow(() -> new ResourceNotFoundException("Loan", loanId));
 
-        if (memberEmail == null
-                || !loan.getMember().getEmail().equalsIgnoreCase(memberEmail.trim())) {
+        if (!loan.getMember().belongsToAccount(memberEmail)) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "You can only renew your own loans"

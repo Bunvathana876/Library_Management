@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { catalogUrl } from "./MemberLinks";
+import { catalogUrl, suggestBookUrl } from "./MemberLinks";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   booksPath,
@@ -93,6 +93,9 @@ export function Discover() {
                   <>
                     No titles match this search.{" "}
                     <Link to="/discover">Clear filters</Link>
+                    {search.trim() && (
+                      <> <a className="catalog-action" href={suggestBookUrl(search)}>Suggest a Book</a></>
+                    )}
                   </>
                 ) : (
                   "There are no titles in the catalog yet."
@@ -163,7 +166,7 @@ export function BookDetails({
                   </div>
                 ))}
             </dl>
-            <a className="catalog-action" href={memberUrl}>
+            <a className="catalog-action" href={new URL(`?auth=login#books/${book.id}`, memberUrl).href}>
               View in member catalog <span aria-hidden="true">↗</span>
             </a>
           </div>

@@ -29,6 +29,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 abstract class PostgresIntegrationTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class DatabaseConfiguration {
+        @Bean @org.springframework.context.annotation.Primary
+        TestRegistrationMail testRegistrationMail() { return new TestRegistrationMail(); }
+
         // Spring starts this before the datasource and stops it after the context closes.
         @Bean
         @ServiceConnection

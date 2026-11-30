@@ -5,6 +5,8 @@ import type {
   BookCopyResponse,
   BookMetadataResponse,
   BookRequest,
+  BookSuggestion,
+  ReaderSuggestion,
 } from '@/types/api';
 
 export const booksApi = {
@@ -76,8 +78,21 @@ export const booksApi = {
     });
   },
 
-  createBook(request: BookRequest): Promise<Book> {
-    return apiRequest<Book>('/api/books', {
+  suggestBook(title: string, author: string): Promise<void> {
+    return apiRequest('/api/me/book-suggestions', { method: 'POST', body: { title, author } });
+  },
+
+  mySuggestions(signal: AbortSignal): Promise<ReaderSuggestion[]> {
+    return apiRequest('/api/me/book-suggestions', { signal });
+  },
+
+  pendingSuggestions(signal?: AbortSignal): Promise<BookSuggestion[]> {
+    return apiRequest('/api/book-suggestions', { signal });
+  },
+
+  createBook(request: BookRequest, suggestionId?: number): Promise<Book> {
+    const path = suggestionId ? `/api/books?suggestionId=${suggestionId}` : '/api/books';
+    return apiRequest<Book>(path, {
       method: 'POST',
       body: request,
     });

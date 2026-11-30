@@ -1,3 +1,4 @@
+import { MembershipClaims } from '@/components/forms/MembershipClaims';
 import { useId, useMemo, useState } from 'react';
 import {
   Lock,
@@ -115,6 +116,7 @@ export function MembersPage({
         </div>
       </section>
 
+      <MembershipClaims />
       <section className="toolbar" aria-label="Member directory controls">
         <div className="search-input-wrap">
           <Search size={16} className="search-input-icon" aria-hidden="true" />

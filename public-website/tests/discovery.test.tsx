@@ -93,3 +93,13 @@ it("shows a missing-title message for a deleted book", async () => {
   await render("/discover/55");
   expect(container.querySelector("h1")?.textContent).toBe("Book not found");
 });
+
+it("links the displayed title to sign-in and the exact member book", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    id: 31, title: "Selected title", author: "Writer", available: false,
+  })));
+  await render("/discover/31");
+  const link = container.querySelector<HTMLAnchorElement>("a.catalog-action")!;
+  expect(new URL(link.href).searchParams.get("auth")).toBe("login");
+  expect(link.hash).toBe("#books/31");
+});

@@ -279,7 +279,10 @@ public class MemberService {
             if (linked.isPresent()) return linked.get();
         }
         Optional<Member> existing = memberRepository.findByEmailIgnoreCase(email);
-        Member member = existing.orElseGet(() -> new Member(resolveDisplayName(optionalFullName, email), email));
+        if (existing.isPresent() || account == null) {
+            throw new BusinessRuleException("Membership identity requires staff review");
+        }
+        Member member = new Member(resolveDisplayName(optionalFullName, email), email);
         if (account != null) member.linkAccount(account);
         return memberRepository.save(member);
     }

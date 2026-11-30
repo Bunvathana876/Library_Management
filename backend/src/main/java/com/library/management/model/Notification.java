@@ -18,6 +18,11 @@ public class Notification {
     @Column(name = "recipient_member_id")
     private Long recipientMemberId;
 
+    @Column(name = "book_id")
+    private Long bookId;
+
+    public Long getBookId() { return bookId; }
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private NotificationType type;

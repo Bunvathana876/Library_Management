@@ -1,0 +1,88 @@
+import { useState } from 'react';
+import { apiRequest } from '@/api/httpClient';
+import { formatApiErrorMessage } from '@/utils/errors';
+
+type Claim = {
+  id: string;
+  memberId: number;
+  applicantName: string;
+  email: string;
+};
+
+export function MembershipClaims() {
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [confirmed, setConfirmed] = useState('');
+  async function refresh() {
+    setBusy(true);
+    setMessage('');
+    setConfirmed('');
+    try {
+      const rows = await apiRequest<Claim[]>('/api/membership-claims');
+      setClaims(rows);
+      if (!rows.length) setMessage('No claims await review.');
+    } catch (err) {
+      setClaims([]);
+      setMessage(formatApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function approve(claim: Claim) {
+    setBusy(true);
+    try {
+      await apiRequest('/api/membership-claims/' + claim.id + '/approve', {
+        method: 'POST',
+        body: { identityChecked: true },
+      });
+      setClaims((current) => current.filter((item) => item.id !== claim.id));
+      setConfirmed('');
+      setMessage('Membership activated. The reader can sign in.');
+    } catch (err) {
+      setMessage(formatApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details
+      onToggle={(event) => {
+        if (event.currentTarget.open) void refresh();
+      }}
+    >
+      <summary>Membership activation requests</summary>
+      <p>
+        Compare the applicant’s identification and membership card or
+        independent desk records with the listed member ID.
+      </p>
+      <button className="btn btn-secondary" disabled={busy} onClick={refresh}>
+        Refresh requests
+      </button>
+      <p role="status">{message}</p>
+      {claims.map((claim) => (
+        <section key={claim.id}>
+          <h3>{claim.applicantName}</h3>
+          <p>
+            {claim.email} · Member {claim.memberId}
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmed === claim.id}
+              onChange={(e) => setConfirmed(e.target.checked ? claim.id : '')}
+            />{' '}
+            I checked this reader’s identity against member {claim.memberId}.
+          </label>
+          <button
+            className="btn btn-primary"
+            disabled={busy || confirmed !== claim.id}
+            onClick={() => approve(claim)}
+          >
+            Approve membership
+          </button>
+        </section>
+      ))}
+    </details>
+  );
+}

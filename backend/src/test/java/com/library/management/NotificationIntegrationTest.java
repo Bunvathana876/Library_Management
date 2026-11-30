@@ -20,8 +20,13 @@ class NotificationIntegrationTest extends PostgresIntegrationTest {
     @Autowired NotificationRepository repository;
     @Autowired TransactionTemplate transactions;
 
+    @Autowired com.library.management.repository.AppUserRepository users;
+    @Autowired com.library.management.repository.MemberRepository members;
     private Loan loan(String email, String title) {
-        Loan loan = new Loan(new Book(title, "Author", 2020), new Member("Reader", email),
+        Member reader = new Member("Reader", email);
+        reader.linkAccount(users.save(new AppUser(email,"unused",UserRole.MEMBER)));
+        members.save(reader);
+        Loan loan = new Loan(new Book(title, "Author", 2020), reader,
             LocalDate.now().minusDays(14), LocalDate.now().plusDays(1));
         ReflectionTestUtils.setField(loan, "id", 991L);
         return loan;

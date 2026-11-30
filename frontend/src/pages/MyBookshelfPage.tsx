@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Bookmark,
   BookCheck,
   BookOpen,
   CalendarClock,
@@ -10,6 +11,7 @@ import {
   LogIn,
   QrCode,
 } from 'lucide-react';
+import type { WantToRead } from '@/hooks/useWantToRead';
 import { useAuth } from '@/context/AuthContext';
 import { AccessibleTabs, type TabItem } from '@/components/ui/AccessibleTabs';
 import { BookCoverImage } from '@/components/ui/BookCoverImage';
@@ -30,6 +32,8 @@ import {
   formatMemberCardCode,
 } from '@/utils/formatting';
 
+import { MyBookSuggestions } from '@/components/forms/BookSuggestions';
+
 interface MyBookshelfPageProps {
   bookshelf: MemberBookshelfResponse | null;
   loading: boolean;
@@ -38,10 +42,14 @@ interface MyBookshelfPageProps {
   onRenewLoan: (loan: LoanResponse) => Promise<void>;
   onCancelHold: (hold: HoldResponse) => Promise<void>;
   onInspectBook: (bookId: number) => void;
+  wantToRead?: WantToRead;
+  catalog?: Book[];
+  onBorrowBook?: (book: Book) => void;
+  onPlaceHold?: (book: Book) => Promise<void>;
   onBrowseCatalog: () => void;
 }
 
-type ShelfTab = 'loans' | 'holds' | 'history';
+type ShelfTab = 'loans' | 'holds' | 'history' | 'saved' | 'suggestions';
 
 function buildLoanBookStub(loan: LoanResponse): Pick<Book, 'id' | 'title' | 'author' | 'coverUrl' | 'isbn'> {
   return {
@@ -71,6 +79,10 @@ export function MyBookshelfPage({
   onRenewLoan,
   onCancelHold,
   onInspectBook,
+  wantToRead,
+  catalog = [],
+  onBorrowBook,
+  onPlaceHold,
   onBrowseCatalog,
 }: MyBookshelfPageProps) {
   const { isAuthenticated, openSignInModal } = useAuth();
@@ -79,6 +91,7 @@ export function MyBookshelfPage({
 
   const [activeTab, setActiveTab] = useState<ShelfTab>('loans');
   const [showQrPass, setShowQrPass] = useState(false);
+  const [placingHold, setPlacingHold] = useState<number | null>(null);
   const [busyLoanId, setBusyLoanId] = useState<number | null>(null);
   const [busyHoldId, setBusyHoldId] = useState<number | null>(null);
 
@@ -128,7 +141,7 @@ export function MyBookshelfPage({
   const fineThreshold = bookshelf.fineBlockThreshold ?? 10;
   const fineLoans = bookshelf.fineLoans ?? [];
 
-  const tabs: ReadonlyArray<TabItem<ShelfTab>> = [
+  const tabs: Array<TabItem<ShelfTab>> = [
     {
       id: 'loans',
       label: 'Active Loans',
@@ -148,6 +161,11 @@ export function MyBookshelfPage({
       icon: <History size={15} />,
     },
   ];
+
+  if (wantToRead) {
+    tabs.push({ id: 'suggestions', label: 'My book suggestions' });
+    tabs.push({ id: 'saved', label: 'Want to Read', count: wantToRead.ready ? wantToRead.books.length : null, icon: <Bookmark size={15} /> });
+  }
 
   const handleRenew = async (loan: LoanResponse) => {
     setBusyLoanId(loan.id);
@@ -298,6 +316,62 @@ export function MyBookshelfPage({
             onChange={setActiveTab}
           />
         </div>
+
+        {activeTab === 'suggestions' && (
+          <div role="tabpanel" aria-labelledby={`${tabsPrefix}-tab-suggestions`} className="bookshelf-panel-body">
+            <MyBookSuggestions key={bookshelf.memberId} />
+          </div>
+        )}
+
+        {wantToRead && activeTab === 'saved' ? (
+          <div role="tabpanel" aria-labelledby={`${tabsPrefix}-tab-saved`} className="bookshelf-panel-body">
+            {wantToRead.error ? (
+              <div className="alert alert-danger alert-row" role="alert">
+                <span>{wantToRead.error}</span>
+                <button className="btn btn-secondary btn-sm" onClick={wantToRead.retry}>Retry</button>
+              </div>
+            ) : !wantToRead.ready ? (
+              <p role="status">Loading saved books…</p>
+            ) : wantToRead.books.length === 0 ? (
+              <EmptyState flat icon={<Bookmark size={22} />} title="No saved books yet"
+                description="Select Save beside a catalog title to keep it here for later."
+                action={<button className="btn btn-primary btn-sm" onClick={onBrowseCatalog}>Browse Catalog</button>} />
+            ) : (
+              <div className="bookshelf-loan-list">
+                {wantToRead.books.map(saved => {
+                  const book = catalog.find(item => item.id === saved.id) ?? saved;
+                  const loan = bookshelf.activeLoans.find(item => item.bookId === book.id);
+                  const hold = bookshelf.activeHolds.find(item => item.bookId === book.id);
+                  const canBorrow = book.available || hold?.status === 'READY_FOR_PICKUP';
+                  return (
+                    <article key={book.id} className="bookshelf-loan-card">
+                      <div className="bookshelf-loan-lead">
+                        <div className="highlight-cover-thumb" aria-hidden="true">
+                          <BookCoverImage book={book} width={48} height={64} className="highlight-cover-img" />
+                        </div>
+                        <div className="queue-row-main">
+                          <h3 className="highlight-title">{book.title}</h3>
+                          <p className="queue-row-sub">{book.author}</p>
+                        </div>
+                      </div>
+                      <div className="row-actions">
+                        {loan ? <span className="badge badge-success">On loan to you</span>
+                          : canBorrow ? <button className="btn btn-primary btn-sm" onClick={() => onBorrowBook?.(book)}>Borrow</button>
+                          : hold ? <span className="badge badge-warning">Hold #{hold.queuePosition}</span>
+                          : <button className="btn btn-secondary btn-sm" disabled={placingHold !== null} onClick={async () => {
+                              setPlacingHold(book.id);
+                              try { await onPlaceHold?.(book); } finally { setPlacingHold(null); }
+                            }}>{placingHold === book.id ? 'Placing…' : 'Place Hold'}</button>}
+                        <button className="btn btn-ghost btn-sm" disabled={wantToRead.busy.has(book.id)}
+                          aria-label={`Remove ${book.title} from Want to Read`} onClick={() => void wantToRead.toggle(book)}>Remove</button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : null}
 
         <div
           role="tabpanel"

@@ -175,7 +175,7 @@ public class HoldService {
             .findByIdForUpdate(holdId)
             .orElseThrow(() -> new ResourceNotFoundException("Hold", holdId));
 
-        if (!isStaff && (actorEmail == null || !hold.getMember().getEmail().equalsIgnoreCase(actorEmail.trim()))) {
+        if (!isStaff && !hold.getMember().belongsToAccount(actorEmail)) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "You can only cancel your own holds"

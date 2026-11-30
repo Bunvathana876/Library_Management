@@ -3,7 +3,6 @@ package com.library.management.service;
 import com.library.management.dto.AccountResponse;
 import com.library.management.dto.ChangePasswordRequest;
 import com.library.management.dto.CreateAccountRequest;
-import com.library.management.dto.RegisterRequest;
 import com.library.management.exception.BusinessRuleException;
 import com.library.management.exception.ResourceNotFoundException;
 import com.library.management.model.AppUser;
@@ -63,24 +62,6 @@ public class AccountService {
             memberService.ensureMemberForEmail(email, request.fullName());
         }
 
-        return toResponse(saved);
-    }
-
-    @Transactional
-    public AccountResponse registerMember(RegisterRequest request) {
-        String email = normalizeEmail(request.email());
-        if (users.existsByEmail(email)) {
-            throw new BusinessRuleException("An account with this email already exists");
-        }
-
-        AppUser user = new AppUser(
-            email,
-            encoder.encode(request.password()),
-            UserRole.MEMBER
-        );
-
-        AppUser saved = users.save(user);
-        memberService.ensureMemberForEmail(email, request.fullName());
         return toResponse(saved);
     }
 

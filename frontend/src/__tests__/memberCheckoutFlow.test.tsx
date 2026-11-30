@@ -15,7 +15,6 @@ vi.mock('@/context/ThemeContext', () => ({
   ThemeProvider: ({ children }: { children: ReactNode }) => children,
   useTheme: () => ({ renderedScheme: 'light', toggleTheme: vi.fn() }),
 }));
-vi.mock('@/components/forms/BookDetailModal', () => ({ BookDetailModal: () => null }));
 vi.mock('@/components/forms/BookFormModal', () => ({ BookFormModal: () => null }));
 vi.mock('@/components/forms/BorrowBookModal', () => ({ BorrowBookModal: () => null }));
 vi.mock('@/components/forms/ChangePasswordModal', () => ({ ChangePasswordModal: () => null }));
@@ -47,7 +46,9 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   vi.spyOn(authApi, 'getMe').mockResolvedValue({ ...reader, roles: ['MEMBER'] });
   vi.spyOn(authApi, 'login').mockResolvedValue(token);
-  vi.spyOn(authApi, 'register').mockResolvedValue(token);
+  vi.spyOn(authApi, 'register').mockResolvedValue(undefined);
+  vi.spyOn(booksApi, 'getBook').mockResolvedValue(book);
+  vi.spyOn(booksApi, 'listCopies').mockResolvedValue([]);
   vi.spyOn(booksApi, 'listBooks').mockResolvedValue([book]);
   vi.spyOn(healthApi, 'getHealth').mockResolvedValue({ status: 'UP' });
   vi.spyOn(notificationsApi, 'listNotifications').mockResolvedValue({ items: [], unreadCount: 0 });
@@ -74,8 +75,8 @@ async function fill(id: string, value: string) {
   });
 }
 async function authenticate(register = false) {
-  if (register) { await click('Create Account', dialog()); await fill('#signup-fullname', 'Reader'); }
-  await fill('#signin-email', reader.email); await fill('#signin-password', 'Reader-password-123!');
+  if (register) await click('Create Account', dialog());
+  await fill('#signin-email', reader.email); if (!register) await fill('#signin-password', 'Reader-password-123!');
   await act(async () => dialog().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 }
 
@@ -93,13 +94,19 @@ it('remembers a guest book through sign-in and requires confirmation before borr
   expect(container.querySelector('[data-testid="bookshelf"]')?.textContent).toContain(book.title);
 });
 
-it('creates an account from the selected book and continues to its confirmation', async () => {
+it('requires email verification before continuing the selected checkout', async () => {
   await act(async () => root.render(<App />));
   await click('Sign In to Borrow'); await authenticate(true);
-  expect(authApi.register).toHaveBeenCalledWith({ fullName: 'Reader', email: reader.email, password: 'Reader-password-123!' });
+  expect(authApi.register).toHaveBeenCalledWith({ email: reader.email });
+  expect(dialog().textContent).toContain('Check your email');
+  const resend = vi.spyOn(authApi,'resend').mockResolvedValue(undefined);
+  await click('Resend verification email',dialog());
+  expect(resend).toHaveBeenCalledWith(reader.email);
+  expect(authApi.login).not.toHaveBeenCalled();
+  expect(memberPortalApi.borrowBook).not.toHaveBeenCalled();
+  await click('Sign In',dialog());
+  await authenticate();
   expect(dialog().textContent).toContain('Borrow this book?');
-  await click('Confirm Borrow', dialog());
-  expect(memberPortalApi.borrowBook).toHaveBeenCalledExactlyOnceWith(42);
 });
 
 it('opens registration directly and discards a cancelled borrowing intent', async () => {
@@ -130,4 +137,30 @@ it('sends one checkout while repeated confirmation clicks are pending', async ()
   expect(memberPortalApi.borrowBook).toHaveBeenCalledOnce();
   expect(button('Borrowing…', dialog()).disabled).toBe(true);
   await act(async () => resolve(loan));
+});
+
+it('keeps a missing title through sign-in and submits the reader’s suggestion', async () => {
+  const suggest = vi.spyOn(booksApi, 'suggestBook').mockResolvedValue(undefined);
+  await act(async () => root.render(<App />));
+  await fill('input[type=search]', 'The Missing Atlas');
+  await click('Suggest a Book');
+  await authenticate();
+  const title = dialog().querySelector<HTMLInputElement>('input[maxlength="200"]');
+  expect(title?.value).toBe('The Missing Atlas');
+  await fill('dialog[open] input[maxlength="150"]', 'Alex Reed');
+  await act(async () => dialog().querySelector('form')!.requestSubmit());
+  expect(suggest).toHaveBeenCalledExactlyOnceWith('The Missing Atlas', 'Alex Reed');
+  expect(container.querySelector('dialog[open]')).toBeNull();
+});
+
+it('opens the linked book after public-site sign-in even outside the loaded catalog', async () => {
+  window.history.replaceState(null, '', '/?auth=login#books/42');
+  vi.mocked(booksApi.listBooks).mockResolvedValue([]);
+  await act(async () => root.render(<App />));
+  await authenticate();
+  expect(window.location.hash).toBe('#books/42');
+  expect(dialog().textContent).toContain(book.title);
+  await click('Borrow', dialog());
+  await click('Confirm Borrow', dialog());
+  expect(memberPortalApi.borrowBook).toHaveBeenCalledExactlyOnceWith(42);
 });

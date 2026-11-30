@@ -4,7 +4,6 @@ package com.library.management.controller;
 import com.library.management.dto.ChangePasswordRequest;
 import com.library.management.dto.LoginRequest;
 import com.library.management.dto.LoginResponse;
-import com.library.management.dto.RegisterRequest;
 import com.library.management.service.AccountService;
 import com.library.management.service.JwtService;
 
@@ -69,28 +68,6 @@ public class AuthController {
                 "Invalid email or password"
             );
         }
-    }
-
-    @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public LoginResponse register(
-            @Valid @RequestBody RegisterRequest request
-    ) {
-        accountService.registerMember(request);
-
-        Authentication authentication = authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(
-                request.email().trim().toLowerCase(Locale.ROOT),
-                request.password()
-            )
-        );
-        String token = jwtService.createToken(authentication);
-
-        return new LoginResponse(
-            token,
-            "Bearer",
-            jwtService.getAccessTokenExpirationSeconds()
-        );
     }
 
     @PostMapping("/change-password")

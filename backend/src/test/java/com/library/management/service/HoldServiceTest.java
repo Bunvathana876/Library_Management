@@ -114,8 +114,10 @@ class HoldServiceTest {
         book.markBorrowed();
 
         Member holder1 = new Member("Alice", "alice@example.com");
+        holder1.linkAccount(new com.library.management.model.AppUser(holder1.getEmail(),"unused",com.library.management.model.UserRole.MEMBER));
         ReflectionTestUtils.setField(holder1, "id", 2L);
         Member holder2 = new Member("Bob", "bob@example.com");
+        holder2.linkAccount(new com.library.management.model.AppUser(holder2.getEmail(),"unused",com.library.management.model.UserRole.MEMBER));
         ReflectionTestUtils.setField(holder2, "id", 3L);
 
         Hold readyHold = new Hold(book, holder1, Instant.now().minusSeconds(120));
