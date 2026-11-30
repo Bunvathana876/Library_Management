@@ -88,8 +88,11 @@ public class AccountService {
             if (actorEmail != null && user.getEmail().equalsIgnoreCase(actorEmail.trim())) {
                 throw new BusinessRuleException("You cannot disable your own active administrator account");
             }
-            if (user.getRole() == UserRole.ADMIN && users.countByRoleAndEnabledTrue(UserRole.ADMIN) <= 1) {
-                throw new BusinessRuleException("At least one active administrator account must remain enabled");
+            if (user.getRole() == UserRole.ADMIN) {
+                users.lockActiveAdminIds();
+                if (users.countByRoleAndEnabledTrue(UserRole.ADMIN) <= 1) {
+                    throw new BusinessRuleException("At least one active administrator account must remain enabled");
+                }
             }
         }
 

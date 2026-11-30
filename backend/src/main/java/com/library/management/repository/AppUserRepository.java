@@ -5,7 +5,9 @@ import com.library.management.model.AppUser;
 import com.library.management.model.UserRole;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface AppUserRepository
@@ -20,6 +22,10 @@ public interface AppUserRepository
     boolean existsByEmail(String email);
 
     boolean existsByRole(UserRole role);
+
+    @Query(value = "SELECT id FROM app_users WHERE role = 'ADMIN' AND enabled ORDER BY id FOR UPDATE",
+        nativeQuery = true)
+    List<Long> lockActiveAdminIds();
 
     long countByRoleAndEnabledTrue(UserRole role);
 }
