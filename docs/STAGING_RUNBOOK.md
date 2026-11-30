@@ -13,6 +13,14 @@ curl --fail http://127.0.0.1:3100/actuator/health
 curl --fail http://127.0.0.1:3100/api/books
 ```
 
+On a disposable staging stack, run the smoke test with the same env file and project name:
+
+```sh
+python3 scripts/staging_smoke.py /secure/staging.env --project library-staging
+```
+
+Staging delivers mail to its internal Mailpit container. The script reads each verification link inside that container and sets the password before logging in. The run creates test accounts, books, loans, and fines in the staging database.
+
 No default administrator is bootstrapped in production. Provision the initial administrator through an operator-reviewed database procedure using a freshly generated BCrypt password hash, or restore an approved existing account. Never enable the local bootstrap profile in production. Test fixture accounts are suitable only for disposable verification infrastructure.
 
 ## HTTPS and browser security
