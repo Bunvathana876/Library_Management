@@ -18,6 +18,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -280,6 +281,8 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    // The reminder count covers every open loan in the database.
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     void multiCopyInventoryCategoriesAndOverdueFinesWorkflow() throws Exception {
         String librarianToken = tokenFor(users.findByEmail("librarian2@test.local").orElseThrow());
         String adminToken = tokenFor(users.findByEmail("admin2@test.local").orElseThrow());
