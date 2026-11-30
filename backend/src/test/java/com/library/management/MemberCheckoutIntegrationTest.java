@@ -83,6 +83,32 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void wantToReadIsPrivatePersistentAndIndependentOfCirculation() throws Exception {
+        Reader reader = register();
+        Reader other = register();
+        long bookId = book(1);
+        String list = "/api/me/want-to-read";
+        String item = list + "/" + bookId;
+        String auth = "Bearer " + reader.token();
+
+        mvc.perform(put(item)).andExpect(status().isUnauthorized());
+        mvc.perform(put(list + "/" + Long.MAX_VALUE).header("Authorization", auth)).andExpect(status().isNotFound());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(item).header("Authorization", auth)).andExpect(status().isNoContent());
+        }
+        mvc.perform(delete(item).header("Authorization", "Bearer " + other.token())).andExpect(status().isNoContent());
+        mvc.perform(get(list).header("Authorization", "Bearer " + other.token())).andExpect(content().json("[]"));
+        mvc.perform(get(list).header("Authorization", auth)).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(bookId)).andExpect(jsonPath("$[0].available").value(true));
+        borrow(other, bookId).andExpect(status().isCreated());
+        mvc.perform(get(list).header("Authorization", auth)).andExpect(jsonPath("$[0].available").value(false));
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(delete(item).header("Authorization", auth)).andExpect(status().isNoContent());
+        }
+        mvc.perform(get(list).header("Authorization", auth)).andExpect(content().json("[]"));
+    }
+
+    @Test
     void registeredReaderSignsInBorrowsAndSeesOwnLoan() throws Exception {
         Reader reader = register();
         long bookId = book(1);

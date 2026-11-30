@@ -86,6 +86,22 @@ public class BookService {
     }
 
     @Transactional(readOnly = true)
+    public List<Book> getWantToRead(long memberId) {
+        return enrichBookSummaries(bookRepository.findWantToRead(memberId));
+    }
+
+    @Transactional
+    public void saveWantToRead(long memberId, long bookId) {
+        bookRepository.findByIdForUpdate(bookId).orElseThrow(() -> new BookNotFoundException(bookId));
+        bookRepository.saveWantToRead(memberId, bookId);
+    }
+
+    @Transactional
+    public void removeWantToRead(long memberId, long bookId) {
+        bookRepository.removeWantToRead(memberId, bookId);
+    }
+
+    @Transactional(readOnly = true)
     public List<String> getCategories() {
         return bookRepository.findDistinctCategories();
     }
