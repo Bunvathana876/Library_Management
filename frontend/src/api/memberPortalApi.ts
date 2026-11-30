@@ -1,7 +1,15 @@
 import { apiRequest } from '@/api/httpClient';
-import type { LoanResponse, MemberBookshelfResponse } from '@/types/api';
+import type { Book, LoanResponse, MemberBookshelfResponse } from '@/types/api';
 
 export const memberPortalApi = {
+  getWantToRead(signal?: AbortSignal): Promise<Book[]> {
+    return apiRequest<Book[]>('/api/me/want-to-read', { signal });
+  },
+
+  setWantToRead(bookId: number, saved: boolean, signal?: AbortSignal): Promise<void> {
+    return apiRequest<void>(`/api/me/want-to-read/${bookId}`, { method: saved ? 'PUT' : 'DELETE', signal });
+  },
+
   borrowBook(bookId: number): Promise<LoanResponse> {
     return apiRequest<LoanResponse>('/api/me/loans', {
       method: 'POST',

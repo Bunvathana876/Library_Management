@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState, type RefObject } from 'react';
 import {
+  Bookmark,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import type { WantToRead } from '@/hooks/useWantToRead';
 import { useAuth } from '@/context/AuthContext';
 import { BookCoverImage } from '@/components/ui/BookCoverImage';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -21,6 +23,7 @@ import { normalizeIsbn } from '@/utils/isbn';
 
 interface BooksPageProps {
   books: Book[];
+  wantToRead?: WantToRead;
   myActiveHolds?: HoldResponse[];
   searchQuery: string;
   onSearchChange: (value: string) => void;
@@ -57,6 +60,7 @@ function getSortLabel(sortBy: SortOption): string {
 
 export function BooksPage({
   books,
+  wantToRead,
   myActiveHolds = [],
   searchQuery,
   onSearchChange,
@@ -94,6 +98,21 @@ export function BooksPage({
     }
     return map;
   }, [myActiveHolds]);
+
+  function saveButton(book: Book) {
+    if (!wantToRead) return null;
+    const saved = wantToRead.books.some(item => item.id === book.id);
+    return (
+      <button type="button" className="btn btn-secondary btn-sm"
+        aria-pressed={saved} aria-label={`Want to Read: ${book.title}`}
+        title={saved ? 'Remove from Want to Read' : 'Add to Want to Read'}
+        disabled={!wantToRead.ready || wantToRead.busy.has(book.id)}
+        onClick={() => void wantToRead.toggle(book)}>
+        <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />
+        {saved ? 'Saved' : 'Save'}
+      </button>
+    );
+  }
 
   const handlePlaceHold = async (book: Book) => {
     if (!onPlaceHold) return;
@@ -415,6 +434,13 @@ export function BooksPage({
         </div>
       ) : null}
 
+      {wantToRead?.error ? (
+        <div className="alert alert-danger alert-row" role="alert">
+          <span>Could not load Want to Read. {wantToRead.error}</span>
+          <button className="btn btn-secondary btn-sm" onClick={wantToRead.retry}>Retry</button>
+        </div>
+      ) : null}
+
       {errorMsg ? (
         <div className="alert alert-danger alert-row" role="alert">
           <span>{errorMsg}</span>
@@ -515,6 +541,7 @@ export function BooksPage({
                   <button type="button" className="catalog-details-btn" aria-label={`Details: ${book.title}`} onClick={() => onInspectBook(book.id)}>Details</button>
 
                   <div className="catalog-card-actions-right">
+                    {saveButton(book)}
                     {!book.available && isAuthenticated && onPlaceHold ? (
                       myHold ? (
                         <span
@@ -666,6 +693,7 @@ export function BooksPage({
                           >
                             <span>Details</span>
                           </button>
+                          {saveButton(book)}
                           {!book.available && isAuthenticated && onPlaceHold ? (
                             myHold ? (
                               <span className="badge badge-warning">

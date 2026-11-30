@@ -1,3 +1,4 @@
+import { useWantToRead } from '@/hooks/useWantToRead';
 import { useConfirmation } from '@/hooks/useConfirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { booksApi } from '@/api/booksApi';
@@ -67,6 +68,8 @@ const TAB_PAGE_TITLES: Record<NavTab, string> = {
 function LibraryWorkspace() {
   const { user, isAuthenticated, isStaff, signInModalOpen, signInMode, openSignInModal, closeSignInModal } = useAuth();
   const { notify } = useToast();
+
+  const wantToRead = useWantToRead(isStaff ? undefined : user?.email);
 
   const getTabFromHash = useCallback((): NavTab => {
     if (typeof window === 'undefined') return 'overview';
@@ -663,6 +666,7 @@ function LibraryWorkspace() {
           {activeTab === 'books' ? (
             <BooksPage
               books={books}
+              wantToRead={isAuthenticated && !isStaff ? wantToRead : undefined}
               myActiveHolds={bookshelf?.activeHolds ?? []}
               searchQuery={bookSearch}
               onSearchChange={setBookSearch}
@@ -681,6 +685,10 @@ function LibraryWorkspace() {
 
           {activeTab === 'bookshelf' ? (
             <MyBookshelfPage
+              wantToRead={isAuthenticated && !isStaff ? wantToRead : undefined}
+              catalog={books}
+              onBorrowBook={setMemberBorrowBook}
+              onPlaceHold={handlePlaceHold}
               bookshelf={bookshelf}
               loading={loadingBookshelf}
               errorMsg={bookshelfError}
