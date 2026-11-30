@@ -37,20 +37,24 @@ public class BookService {
     private final HoldRepository holdRepository;
     private final BookCopyRepository bookCopyRepository;
 
+    private final BookSuggestionService suggestions;
+
     public BookService(BookRepository bookRepository) {
-        this(bookRepository, null, null);
+        this(bookRepository, null, null, null);
     }
 
     public BookService(BookRepository bookRepository, HoldRepository holdRepository) {
-        this(bookRepository, holdRepository, null);
+        this(bookRepository, holdRepository, null, null);
     }
 
     @Autowired
     public BookService(
             BookRepository bookRepository,
             HoldRepository holdRepository,
-            BookCopyRepository bookCopyRepository
+            BookCopyRepository bookCopyRepository,
+            BookSuggestionService suggestions
     ) {
+        this.suggestions = suggestions;
         this.bookRepository = bookRepository;
         this.holdRepository = holdRepository;
         this.bookCopyRepository = bookCopyRepository;
@@ -116,6 +120,12 @@ public class BookService {
 
     @Transactional
     public Book createBook(BookRequest request) {
+        return createBook(request, null);
+    }
+
+    @Transactional
+    public Book createBook(BookRequest request, Long suggestionId) {
+        if (suggestions != null) suggestions.lockQueue();
         String title = request.title().strip();
         String author = request.author().strip();
         String isbn = normalizeOptionalIsbn(request.isbn());
@@ -155,6 +165,7 @@ public class BookService {
             saved.applyCopySummary(1, 1, 0, 0);
         }
 
+        if (suggestions != null) suggestions.fulfill(saved, suggestionId);
         return saved;
     }
 

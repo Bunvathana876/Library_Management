@@ -78,9 +78,10 @@ public class BookController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Book createBook(
-            @Valid @RequestBody BookRequest request
+            @Valid @RequestBody BookRequest request,
+            @RequestParam(required = false) Long suggestionId
     ) {
-        return bookService.createBook(request);
+        return suggestionId == null ? bookService.createBook(request) : bookService.createBook(request, suggestionId);
     }
 
     // Update a book

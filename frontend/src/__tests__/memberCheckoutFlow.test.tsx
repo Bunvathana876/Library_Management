@@ -131,3 +131,17 @@ it('sends one checkout while repeated confirmation clicks are pending', async ()
   expect(button('Borrowing…', dialog()).disabled).toBe(true);
   await act(async () => resolve(loan));
 });
+
+it('keeps a missing title through sign-in and submits the reader’s suggestion', async () => {
+  const suggest = vi.spyOn(booksApi, 'suggestBook').mockResolvedValue(undefined);
+  await act(async () => root.render(<App />));
+  await fill('input[type=search]', 'The Missing Atlas');
+  await click('Suggest a Book');
+  await authenticate();
+  const title = dialog().querySelector<HTMLInputElement>('input[maxlength="200"]');
+  expect(title?.value).toBe('The Missing Atlas');
+  await fill('dialog[open] input[maxlength="150"]', 'Alex Reed');
+  await act(async () => dialog().querySelector('form')!.requestSubmit());
+  expect(suggest).toHaveBeenCalledExactlyOnceWith('The Missing Atlas', 'Alex Reed');
+  expect(container.querySelector('dialog[open]')).toBeNull();
+});

@@ -83,6 +83,48 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void suggestionsReachStaffAndNotifyEachRequestingReaderOfTheExactNewBook() throws Exception {
+        Reader reader = register(), second = register(), unrelated = register();
+        String title = "Suggestion " + UUID.randomUUID();
+        var request = Map.of("title", title, "author", "Reader Author");
+        String submit = "/api/me/book-suggestions";
+        postJson(submit, request, null).andExpect(status().isUnauthorized());
+        postJson(submit, Map.of("title", title, "author", " "), reader.token()).andExpect(status().isBadRequest());
+        for (Reader requester : List.of(reader, reader, second)) {
+            postJson(submit, request, requester.token()).andExpect(status().isNoContent());
+        }
+        mvc.perform(get("/api/book-suggestions").header("Authorization", "Bearer " + reader.token()))
+            .andExpect(status().isForbidden());
+        var inbox = body(mvc.perform(get("/api/book-suggestions").header("Authorization", "Bearer " + staffToken))
+            .andExpect(status().isOk()));
+        var item = inbox.valueStream().filter(row -> row.get("title").asString().equals(title)).findFirst().orElseThrow();
+        var correctedBook = Map.of("title", title + " (revised)", "author", "Reader Author", "publicationYear", 2026);
+        String add = "/api/books?suggestionId=" + item.get("id").asLong();
+        long id = body(postJson(add, correctedBook, staffToken).andExpect(status().isCreated())).get("id").asLong();
+        postJson(add, correctedBook, staffToken).andExpect(status().isConflict());
+        for (Reader requester : List.of(reader, second)) {
+            mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + requester.token()))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].type").value("SUGGESTED_BOOK_ADDED"))
+                .andExpect(jsonPath("$.items[0].bookId").value(id));
+        }
+        mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + unrelated.token()))
+            .andExpect(jsonPath("$.items.length()").value(0));
+        borrow(reader, id).andExpect(status().isCreated());
+
+        postJson(submit, request, unrelated.token()).andExpect(status().isNoContent());
+        postJson("/api/books", Map.of("title", title, "author", "Other Author", "publicationYear", 2026), staffToken)
+            .andExpect(status().isCreated());
+        mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + unrelated.token()))
+            .andExpect(jsonPath("$.items.length()").value(0));
+        long matching = body(postJson("/api/books", Map.of("title", title.toUpperCase(java.util.Locale.ROOT),
+            "author", "Reader Author", "publicationYear", 2026), staffToken).andExpect(status().isCreated())).get("id").asLong();
+        mvc.perform(get("/api/me/notifications").header("Authorization", "Bearer " + unrelated.token()))
+            .andExpect(jsonPath("$.items[0].bookId").value(matching));
+        postJson(submit, request, unrelated.token()).andExpect(status().isConflict());
+    }
+
+    @Test
     void wantToReadIsPrivatePersistentAndIndependentOfCirculation() throws Exception {
         Reader reader = register();
         Reader other = register();

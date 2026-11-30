@@ -31,6 +31,8 @@ interface BooksPageProps {
   loading: boolean;
   errorMsg: string | null;
   onRetry: () => void;
+  onSuggestBook?: (title: string) => void;
+  onReviewSuggestions?: () => void;
   onAddBook: () => void;
   onEditBook: (book: Book) => void;
   onDeleteBook: (book: Book) => void;
@@ -68,6 +70,8 @@ export function BooksPage({
   loading,
   errorMsg,
   onRetry,
+  onSuggestBook,
+  onReviewSuggestions,
   onAddBook,
   onEditBook,
   onDeleteBook,
@@ -165,15 +169,10 @@ export function BooksPage({
     }
   }, [availableYears, selectedYear]);
 
-  const filteredBooks = useMemo(() => {
+  const searchMatches = useMemo(() => {
     const trimmedQuery = searchQuery.trim().toLowerCase();
 
-    const subset = books.filter((book) => {
-      if (availability === 'available' && !book.available) return false;
-      if (availability === 'borrowed' && book.available) return false;
-      if (selectedCategory !== 'all' && (book.category?.trim() ?? '') !== selectedCategory) return false;
-      if (selectedYear !== 'all' && String(book.publicationYear) !== selectedYear) return false;
-
+    return books.filter((book) => {
       if (trimmedQuery.length > 0) {
         const callNumber = formatCallNumber(book.id).toLowerCase();
         const recordId = String(book.id);
@@ -196,7 +195,17 @@ export function BooksPage({
 
       return true;
     });
+  }, [books, searchQuery]);
 
+  const filteredBooks = useMemo(() => {
+    const subset = searchMatches.filter(book => {
+      if (availability === 'available' && !book.available) return false;
+      if (availability === 'borrowed' && book.available) return false;
+      if (selectedCategory !== 'all' && (book.category?.trim() ?? '') !== selectedCategory) return false;
+      if (selectedYear !== 'all' && String(book.publicationYear) !== selectedYear) return false;
+
+      return true;
+    });
     return [...subset].sort((a, b) => {
       switch (sortBy) {
         case 'title-asc':
@@ -209,7 +218,7 @@ export function BooksPage({
           return a.publicationYear - b.publicationYear || a.title.localeCompare(b.title);
       }
     });
-  }, [books, availability, selectedCategory, selectedYear, searchQuery, sortBy]);
+  }, [searchMatches, availability, selectedCategory, selectedYear, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredBooks.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -256,6 +265,10 @@ export function BooksPage({
           <p>{loading && books.length === 0 ? 'Loading the collection…' : errorMsg && books.length === 0 ? 'The collection is temporarily unavailable.' : `${totalBooks} titles to explore · ${availableCount} with copies available to borrow`}</p>
         </div>
       </section>
+
+      {isStaff && onReviewSuggestions && (
+        <div><button className="btn btn-secondary btn-sm" onClick={onReviewSuggestions}>Reader suggestions</button></div>
+      )}
 
       {/* Search & Filter Toolbar */}
       <section className="catalog-toolbar" aria-label="Catalog search and filters">
@@ -461,18 +474,23 @@ export function BooksPage({
         <EmptyState
           icon={<BookOpen size={22} />}
           title={
-            books.length === 0
+            books.length === 0 && !searchQuery.trim()
               ? 'Catalog is currently empty'
               : searchQuery.trim()
                 ? 'No matching books found'
                 : 'No books match your filters'
           }
           description={
-            books.length === 0
+            books.length === 0 && !searchQuery.trim()
               ? 'Add a book record to start populating the library catalog.'
               : searchQuery.trim()
                 ? `No books matched "${searchQuery.trim()}". Try another search term or clear active filters.`
                 : 'No books match the selected status or publication year filter.'
+          }
+          secondaryAction={
+            !loading && !errorMsg && !isStaff && searchMatches.length === 0 && searchQuery.trim() && onSuggestBook ? (
+              <button className="btn btn-primary btn-sm" onClick={() => onSuggestBook(searchQuery.trim())}>Suggest a Book</button>
+            ) : undefined
           }
           action={
             hasActiveFilters ? (

@@ -2738,6 +2738,9 @@ progress.loading-spinner:indeterminate {
   text-align: center;
 }
 
+a.notif-item-btn { text-decoration: none; color: inherit; }
+.notif-item-link { color: var(--accent); text-decoration: underline; }
+
 .notif-item-btn {
   display: flex;
   align-items: flex-start;

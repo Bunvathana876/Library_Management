@@ -8,6 +8,7 @@ export type NotificationType =
   | 'HOLD_READY'
   | 'HOLD_EXPIRED'
   | 'DUE_SOON'
+  | 'SUGGESTED_BOOK_ADDED'
   | 'OVERDUE'
   | 'FINE_ASSESSED'
   | 'ACCOUNT';
@@ -30,6 +31,8 @@ export interface Book {
   loanedCopies?: number;
   onHoldCopies?: number;
 }
+
+export type BookSuggestion = Pick<Book, 'id' | 'title' | 'author'>;
 
 export interface BookRequest {
   title: string;
@@ -207,6 +210,7 @@ export interface MemberBookshelfResponse {
 export interface NotificationItem {
   id: number;
   type: NotificationType;
+  bookId?: number | null;
   title: string;
   message: string;
   readAt: string | null;

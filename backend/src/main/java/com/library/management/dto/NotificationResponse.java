@@ -11,6 +11,7 @@ public record NotificationResponse(
     String title,
     String message,
     Instant readAt,
+    Long bookId,
     Instant createdAt
 ) {
     public static NotificationResponse from(Notification n) {
@@ -20,6 +21,7 @@ public record NotificationResponse(
             n.getTitle(),
             n.getMessage(),
             n.getReadAt(),
+            n.getBookId(),
             n.getCreatedAt()
         );
     }
