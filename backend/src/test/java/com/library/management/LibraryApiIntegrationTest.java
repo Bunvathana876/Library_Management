@@ -7,7 +7,6 @@ import com.library.management.repository.BookRepository;
 import com.library.management.repository.HoldRepository;
 import com.library.management.repository.LoanRepository;
 import com.library.management.repository.MemberRepository;
-import com.library.management.service.JwtService;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,8 +17,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -28,7 +25,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -54,9 +50,6 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     MockMvc mvc;
-
-    @Autowired
-    JwtService jwtService;
 
     @Autowired
     BookRepository bookRepository;
@@ -98,16 +91,7 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
     @Test
     void adminCanCreateBookInPostgres() throws Exception {
 
-        var authentication =
-            new UsernamePasswordAuthenticationToken(
-                "admin@test.local",
-                null,
-                List.of(
-                    new SimpleGrantedAuthority("ROLE_ADMIN")
-                )
-            );
-
-        String token = jwtService.createToken(authentication);
+        String token = tokenFor(users.findByEmail("admin@test.local").orElseThrow());
 
         mvc.perform(post("/api/books")
                 .header(
@@ -141,12 +125,7 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void adminCanPersistAndSearchBookWithIsbnPublisherAndCover() throws Exception {
-        var adminAuth = new UsernamePasswordAuthenticationToken(
-                "admin@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
-        );
-        String adminToken = jwtService.createToken(adminAuth);
+        String adminToken = tokenFor(users.findByEmail("admin@test.local").orElseThrow());
 
         mvc.perform(post("/api/books")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
@@ -177,23 +156,13 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
         mvc.perform(get("/api/books/isbn/9780132350884"))
             .andExpect(status().isUnauthorized());
 
-        var memberAuth = new UsernamePasswordAuthenticationToken(
-                "member@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_MEMBER"))
-        );
-        String memberToken = jwtService.createToken(memberAuth);
+        String memberToken = tokenFor(users.findByEmail("member@test.local").orElseThrow());
 
         mvc.perform(get("/api/books/isbn/9780132350884")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
             .andExpect(status().isForbidden());
 
-        var librarianAuth = new UsernamePasswordAuthenticationToken(
-                "librarian@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_LIBRARIAN"))
-        );
-        String librarianToken = jwtService.createToken(librarianAuth);
+        String librarianToken = tokenFor(users.findByEmail("librarian@test.local").orElseThrow());
 
         mvc.perform(get("/api/books/isbn/invalid-isbn")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + librarianToken))
@@ -203,21 +172,9 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void memberBookshelfRenewalsAndHoldQueueWorkflow() throws Exception {
-        String librarianToken = jwtService.createToken(new UsernamePasswordAuthenticationToken(
-                "librarian@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_LIBRARIAN"))
-        ));
-        String aliceToken = jwtService.createToken(new UsernamePasswordAuthenticationToken(
-                "alice.patron@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_MEMBER"))
-        ));
-        String bobToken = jwtService.createToken(new UsernamePasswordAuthenticationToken(
-                "bob.patron@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_MEMBER"))
-        ));
+        String librarianToken = tokenFor(users.findByEmail("librarian@test.local").orElseThrow());
+        String aliceToken = tokenFor(users.findByEmail("alice.patron@test.local").orElseThrow());
+        String bobToken = tokenFor(users.findByEmail("bob.patron@test.local").orElseThrow());
 
         // 1. Staff creates book and registers Alice via bookshelf auto-provision
         MvcResult bookRes = mvc.perform(post("/api/books")
@@ -324,16 +281,8 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void multiCopyInventoryCategoriesAndOverdueFinesWorkflow() throws Exception {
-        String librarianToken = jwtService.createToken(new UsernamePasswordAuthenticationToken(
-                "librarian2@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_LIBRARIAN"))
-        ));
-        String adminToken = jwtService.createToken(new UsernamePasswordAuthenticationToken(
-                "admin2@test.local",
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
-        ));
+        String librarianToken = tokenFor(users.findByEmail("librarian2@test.local").orElseThrow());
+        String adminToken = tokenFor(users.findByEmail("admin2@test.local").orElseThrow());
 
         // 1. Create a book with category, shelf location, and 2 physical copies
         MvcResult bookRes = mvc.perform(post("/api/books")

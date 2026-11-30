@@ -1,5 +1,10 @@
 package com.library.management;
 
+import com.library.management.model.AppUser;
+import com.library.management.service.AccountPrincipal;
+import com.library.management.service.JwtService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -27,6 +32,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     "spring.jpa.show-sql=false"
 })
 abstract class PostgresIntegrationTest {
+    @Autowired JwtService jwtService;
+
+    String tokenFor(AppUser account) {
+        var principal = new AccountPrincipal(account);
+        return jwtService.createToken(UsernamePasswordAuthenticationToken.authenticated(
+            principal, null, principal.getAuthorities()));
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class DatabaseConfiguration {
         @Bean @org.springframework.context.annotation.Primary

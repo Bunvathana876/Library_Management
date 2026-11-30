@@ -34,10 +34,6 @@ public class DatabaseUserDetailsService
                 )
             );
 
-        return User.withUsername(user.getEmail())
-            .password(user.getPasswordHash())
-            .roles(user.getRole().name())
-            .disabled(!user.isEnabled())
-            .build();
+        return new AccountPrincipal(user);
     }
 }

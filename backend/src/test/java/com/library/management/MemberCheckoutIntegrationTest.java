@@ -5,7 +5,6 @@ import com.library.management.model.UserRole;
 import com.library.management.repository.AppUserRepository;
 import com.library.management.repository.LoanRepository;
 import com.library.management.repository.MemberRepository;
-import com.library.management.service.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,8 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
@@ -39,7 +36,6 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
     @Autowired AppUserRepository users;
     @Autowired MemberRepository members;
     @Autowired LoanRepository loans;
-    @Autowired JwtService jwt;
     @Autowired JdbcTemplate jdbc;
     private String staffToken;
 
@@ -48,9 +44,7 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
     @BeforeEach
     void staffAccount() {
         String email = UUID.randomUUID() + "@checkout.test";
-        users.save(new AppUser(email, "unused-test-hash", UserRole.LIBRARIAN));
-        staffToken = jwt.createToken(new UsernamePasswordAuthenticationToken(email, null,
-            List.of(new SimpleGrantedAuthority("ROLE_LIBRARIAN"))));
+        staffToken = tokenFor(users.save(new AppUser(email, "unused-test-hash", UserRole.LIBRARIAN)));
     }
 
     ResultActions postJson(String path, Object body, String token) throws Exception {

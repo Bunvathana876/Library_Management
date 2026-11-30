@@ -34,7 +34,6 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
     @Autowired JdbcTemplate sql;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
-    @Autowired JwtService jwt;
     static final String PASSWORD = "Unique reader password!";
 
     String email() {
@@ -57,11 +56,6 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
                         .content(json.writeValueAsString(payload));
         if (bearer != null) request.header("Authorization", "Bearer " + bearer);
         return mvc.perform(request);
-    }
-
-    String staffToken(AppUser user) {
-        return jwt.createToken(
-                new UsernamePasswordAuthenticationToken(user.getEmail(), null, List.of()));
     }
 
     List<Integer> simultaneous(Supplier<Integer> action) throws Exception {
@@ -99,7 +93,7 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
         assertThrows(
                 org.springframework.security.authentication.BadCredentialsException.class,
                 () ->
-                        jwt.createToken(
+                        jwtService.createToken(
                                 new UsernamePasswordAuthenticationToken(email, null, List.of())));
         postBody("/api/auth/login", Map.of("email", email, "password", PASSWORD), null)
                 .andExpect(status().isUnauthorized());
@@ -182,15 +176,15 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
         AppUser reader = users.save(new AppUser(email(), "unused", UserRole.MEMBER));
         var confirmed = Map.of("identityChecked", true);
         postBody(path, confirmed, null).andExpect(status().isUnauthorized());
-        postBody(path, confirmed, staffToken(reader)).andExpect(status().isForbidden());
+        postBody(path, confirmed, tokenFor(reader)).andExpect(status().isForbidden());
         mvc.perform(
                         get("/api/membership-claims")
-                                .header("Authorization", "Bearer " + staffToken(reader)))
+                                .header("Authorization", "Bearer " + tokenFor(reader)))
                 .andExpect(status().isForbidden());
         AppUser staff = users.save(new AppUser(email(), "unused", UserRole.LIBRARIAN));
-        postBody(path, Map.of("identityChecked", false), staffToken(staff))
+        postBody(path, Map.of("identityChecked", false), tokenFor(staff))
                 .andExpect(status().isBadRequest());
-        String bearer = staffToken(staff);
+        String bearer = tokenFor(staff);
         assertEquals(
                 List.of(204, 410),
                 simultaneous(
@@ -229,7 +223,7 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
                         account.getId()));
         mvc.perform(
                         get("/api/me/notifications")
-                                .header("Authorization", "Bearer " + staffToken(account)))
+                                .header("Authorization", "Bearer " + tokenFor(account)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].message").value("Before registration"));
     }
@@ -269,7 +263,7 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
         var account = users.findByEmail(email).orElseThrow();
         mvc.perform(
                         get("/api/me/notifications")
-                                .header("Authorization", "Bearer " + staffToken(account)))
+                                .header("Authorization", "Bearer " + tokenFor(account)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty());
     }
