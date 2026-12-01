@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { FeaturedShelf } from "./Shelf";
-import { joinUrl } from "./MemberLinks";
+import { Cover, FeaturedShelf, useCatalog } from "./Shelf";
+import { booksPath, latestAccessions, type Book } from "./catalogApi";
+import { joinUrl, loginUrl } from "./MemberLinks";
 export function Photograph({
   reading = false,
   primary = false,
@@ -28,28 +29,35 @@ export function Photograph({
   );
 }
 export function Home() {
+  const catalog = useCatalog<Book[]>(booksPath());
+  const featured = catalog.result?.data && latestAccessions(catalog.result.data)[0];
   return (
     <>
-      <section className="hero">
-        <div className="hero-photo">
-          <Photograph reading primary />
+      <section className="edition">
+        <header className="edition-heading">
+          <div>
+            <p className="edition-label">Athenaeum reading room</p>
+            <h1>A little discovery.<br /><em>A world of books.</em></h1>
+          </div>
+          <Link className="under" to="/discover">Browse the catalog <ArrowRight /></Link>
+        </header>
+        <div className="edition-spread">
+          <div className="edition-photo"><Photograph reading primary /></div>
+          <div className="edition-feature">
+            <p className="edition-label">{featured ? "Latest arrival" : "The collection"}</p>
+            <h2>{featured?.title ?? "Explore the shelves"}</h2>
+            <p>{featured ? featured.author : "Find your next read in the library catalog."}</p>
+            <Link className="button" to={featured ? "/discover/" + featured.id : "/discover"}>
+              {featured ? "View book" : "Browse books"} <ArrowRight />
+            </Link>
+          </div>
+          {featured && <Link className="edition-cover" to={"/discover/" + featured.id}
+            aria-label={`View ${featured.title}`}><Cover book={featured} priority /></Link>}
         </div>
-        <div className="hero-copy">
-          <p className="identity-line">Library &amp; reading room</p>
-          <h1>
-            Beyond the <em>books.</em>
-          </h1>
-          <p className="lede">
-            Browse Athenaeum’s shelves for a familiar author, a new subject, or
-            a book to take home.
-          </p>
-          <Link className="button" to="/discover">
-            Explore the collection <ArrowRight />
-          </Link>
-        </div>
+        <a className="edition-shelf-link" href={loginUrl}>My bookshelf <ArrowUpRight size={16} /></a>
       </section>
       <div className="shelf-wrap">
-        <FeaturedShelf />
+        <FeaturedShelf {...catalog} />
       </div>
       <section className="reader-guide">
         <div>

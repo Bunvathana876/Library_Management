@@ -358,16 +358,24 @@
 .catalog-toolbar {
   display: grid;
   gap: 12px;
-  padding: 20px 0;
-  border-block: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
 }
 
+.catalog-toolbar .catalog-search-wrap {
+  padding: 12px;
+  background: var(--catalog-search-band);
+  border-bottom: 1px solid var(--border-strong);
+}
+.catalog-toolbar .catalog-search-icon { left: 24px; }
+.catalog-toolbar .catalog-search-clear { right: 20px; }
 .catalog-search-wrap {
   position: relative;
   min-width: 0;
 }
 
 .catalog-toolbar-controls {
+  padding: 0 12px 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
