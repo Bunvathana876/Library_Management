@@ -32,6 +32,8 @@ import {
   formatMemberCardCode,
 } from '@/utils/formatting';
 
+import { MyBookSuggestions } from '@/components/forms/BookSuggestions';
+
 interface MyBookshelfPageProps {
   bookshelf: MemberBookshelfResponse | null;
   loading: boolean;
@@ -47,7 +49,7 @@ interface MyBookshelfPageProps {
   onBrowseCatalog: () => void;
 }
 
-type ShelfTab = 'loans' | 'holds' | 'history' | 'saved';
+type ShelfTab = 'loans' | 'holds' | 'history' | 'saved' | 'suggestions';
 
 function buildLoanBookStub(loan: LoanResponse): Pick<Book, 'id' | 'title' | 'author' | 'coverUrl' | 'isbn'> {
   return {
@@ -161,6 +163,7 @@ export function MyBookshelfPage({
   ];
 
   if (wantToRead) {
+    tabs.push({ id: 'suggestions', label: 'My book suggestions' });
     tabs.push({ id: 'saved', label: 'Want to Read', count: wantToRead.ready ? wantToRead.books.length : null, icon: <Bookmark size={15} /> });
   }
 
@@ -313,6 +316,12 @@ export function MyBookshelfPage({
             onChange={setActiveTab}
           />
         </div>
+
+        {activeTab === 'suggestions' && (
+          <div role="tabpanel" aria-labelledby={`${tabsPrefix}-tab-suggestions`} className="bookshelf-panel-body">
+            <MyBookSuggestions key={bookshelf.memberId} />
+          </div>
+        )}
 
         {wantToRead && activeTab === 'saved' ? (
           <div role="tabpanel" aria-labelledby={`${tabsPrefix}-tab-saved`} className="bookshelf-panel-body">

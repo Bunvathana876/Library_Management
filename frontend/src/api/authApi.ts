@@ -4,7 +4,6 @@ import type {
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
-  RegisterRequest,
 } from '@/types/api';
 
 export const authApi = {
@@ -17,13 +16,21 @@ export const authApi = {
     });
   },
 
-  register(request: RegisterRequest): Promise<LoginResponse> {
-    return apiRequest<LoginResponse>('/api/auth/register', {
+  register(request: { email: string }): Promise<void> {
+    return apiRequest<void>('/api/auth/register', {
       method: 'POST',
       body: request,
       auth: false,
       skipUnauthorizedHandler: true,
     });
+  },
+
+  resend(email: string) {
+    return apiRequest<void>('/api/auth/resend', {method: 'POST', body: {email}, auth: false});
+  },
+  verify(token: string, fullName: string, password: string) {
+    return apiRequest<{status: 'ACTIVE' | 'STAFF_APPROVAL' | 'SIGN_IN'}>('/api/auth/verify',
+      {method: 'POST', body: {token, fullName, password}, auth: false});
   },
 
   changePassword(request: ChangePasswordRequest): Promise<void> {

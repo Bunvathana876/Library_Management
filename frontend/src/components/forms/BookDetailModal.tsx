@@ -204,7 +204,7 @@ export function BookDetailModal({
         title={book ? book.title : `Catalog Record #${bookId ?? ''}`}
         subtitle={book ? `${book.author} · ${book.publicationYear}` : 'Loading catalog record…'}
       >
-        <div className="modal-body form-stack">
+        <div className="modal-body form-stack book-record-body">
           {loading ? (
             <DetailSkeleton />
           ) : errorMsg ? (

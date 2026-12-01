@@ -11,7 +11,7 @@ const steps = [
   ],
   [
     "Open your reader account",
-    "Register with your full name, email address and password. Successful registration creates your borrower profile and signs you in. Already a member? Use your existing sign-in.",
+    "Request a verification link by email, then open it to enter your name and choose a password. Existing offline memberships require identity approval at the circulation desk. Already a member? Use your existing sign-in.",
   ],
   [
     "Borrow a physical copy",
@@ -38,7 +38,7 @@ const questions = [
   ],
   [
     "Do I need an activation email?",
-    "The member application signs you in after successful registration. Use the same email and password when you return. If your account has been disabled, ask library staff for help.",
+    "Yes. Open the verification link in your email. Once your membership is active, sign in with your email and password. If your account has been disabled, ask library staff for help.",
   ],
   [
     "Can I borrow the same title twice?",

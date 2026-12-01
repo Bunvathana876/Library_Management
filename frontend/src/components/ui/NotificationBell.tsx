@@ -141,14 +141,8 @@ export function NotificationBell({
               No notifications yet. Ready holds, due-soon reminders, and overdue alerts appear here.
             </p>
           ) : (
-            items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="notif-item-btn"
-                data-unread={!item.readAt ? 'true' : undefined}
-                onClick={() => void handleItemClick(item)}
-              >
+            items.map(item => {
+              const content = <>
                 <span className="notif-item-icon">{getTypeIcon(item.type)}</span>
                 <span className="notif-item-body">
                   <span className="notif-item-top">
@@ -156,12 +150,27 @@ export function NotificationBell({
                     {!item.readAt ? <span className="notif-unread-dot" aria-label="Unread" /> : null}
                   </span>
                   <span className="notif-item-msg">{item.message}</span>
+                  {item.bookId ? <span className="notif-item-link">View book to borrow →</span> : null}
                   <span className="notif-item-time tabular-nums">
                     {formatRelativeTime(item.createdAt)}
                   </span>
                 </span>
-              </button>
-            ))
+              </>;
+              const unread = !item.readAt ? 'true' : undefined;
+              if (item.bookId) {
+                return (
+                  <a key={item.id} href={`#books/${item.bookId}`} className="notif-item-btn" data-unread={unread}
+                    onClick={() => {
+                      if (!item.readAt) void onMarkRead(item.id);
+                      panelRef.current?.hidePopover?.();
+                    }}>{content}</a>
+                );
+              }
+              return (
+                <button key={item.id} type="button" className="notif-item-btn" data-unread={unread}
+                  onClick={() => void handleItemClick(item)}>{content}</button>
+              );
+            })
           )}
         </div>
       </div>

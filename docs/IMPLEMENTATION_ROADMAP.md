@@ -1,5 +1,9 @@
 # Phase 7 stabilization roadmap
 
+## P0 Step 01 — Verified registration and membership claims
+
+The member application now verifies email before creating credentials. Linking an existing offline profile also requires staff approval. Earlier notes describing immediate registration login are historical. Existing links have no retrospective ownership proof. See the [Step 01 report](P0_STEP_01_REGISTRATION_SECURITY_REPORT.md) and [stabilization checklist](P0_STABILIZATION_CHECKLIST.md) for test evidence and the public release decision.
+
 Scope: Phase 7 only. Preserve UI, data, existing migrations, and business functionality. Stop after verified Phase 7 for review; phases 8–11 are deferred.
 
 ## Baseline (2026-11-25)

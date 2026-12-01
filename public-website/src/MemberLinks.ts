@@ -5,3 +5,9 @@ const app = new URL(
 export const catalogUrl = new URL("#books", app).href;
 export const loginUrl = new URL("?auth=login#bookshelf", app).href;
 export const joinUrl = new URL("?auth=register#bookshelf", app).href;
+
+export function suggestBookUrl(title: string) {
+  const url = new URL(catalogUrl);
+  url.searchParams.set("suggest", title.trim());
+  return url.href;
+}

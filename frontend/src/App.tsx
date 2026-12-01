@@ -8,6 +8,7 @@ import { memberPortalApi } from '@/api/memberPortalApi';
 import { membersApi } from '@/api/membersApi';
 import { notificationsApi } from '@/api/notificationsApi';
 import { BookDetailModal } from '@/components/forms/BookDetailModal';
+import { SuggestBookForm, SuggestionInbox } from '@/components/forms/BookSuggestions';
 import { BookFormModal } from '@/components/forms/BookFormModal';
 import { BorrowBookModal } from '@/components/forms/BorrowBookModal';
 import { ChangePasswordModal } from '@/components/forms/ChangePasswordModal';
@@ -36,6 +37,7 @@ import { OverviewPage } from '@/pages/OverviewPage';
 import type {
   AuthUser,
   Book,
+  BookSuggestion,
   HoldResponse,
   LoanResponse,
   Member,
@@ -65,8 +67,14 @@ const TAB_PAGE_TITLES: Record<NavTab, string> = {
   admin: 'Staff & Accounts | Athenaeum',
 };
 
+function linkedBookId() {
+  const match = /^#books\/(\d+)$/.exec(window.location.hash);
+  const id = Number(match?.[1]);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 function LibraryWorkspace() {
-  const { user, isAuthenticated, isStaff, signInModalOpen, signInMode, openSignInModal, closeSignInModal } = useAuth();
+  const { user, isAuthenticated, isRestoring, isStaff, signInModalOpen, signInMode, openSignInModal, closeSignInModal } = useAuth();
   const { notify } = useToast();
 
   const wantToRead = useWantToRead(isStaff ? undefined : user?.email);
@@ -74,21 +82,14 @@ function LibraryWorkspace() {
   const getTabFromHash = useCallback((): NavTab => {
     if (typeof window === 'undefined') return 'overview';
     const raw = window.location.hash.replace(/^#/, '') as NavTab;
+    if (linkedBookId()) return 'books';
     if (raw && VALID_TABS.includes(raw)) {
       return raw;
     }
     return 'overview';
   }, []);
 
-  const [activeTab, setActiveTabState] = useState<NavTab>(() => {
-    if (typeof window !== 'undefined') {
-      const raw = window.location.hash.replace(/^#/, '') as NavTab;
-      if (raw && VALID_TABS.includes(raw)) {
-        return raw;
-      }
-    }
-    return 'overview';
-  });
+  const [activeTab, setActiveTabState] = useState<NavTab>(getTabFromHash);
 
   const setActiveTab = useCallback((tab: NavTab) => {
     setActiveTabState(tab);
@@ -100,6 +101,7 @@ function LibraryWorkspace() {
   useEffect(() => {
     const handleHashChange = () => {
       setActiveTabState(getTabFromHash());
+      setInspectBookId(linkedBookId());
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -138,7 +140,27 @@ function LibraryWorkspace() {
   // Modals & drawers
   const [bookFormOpen, setBookFormOpen] = useState(false);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
-  const [inspectBookId, setInspectBookId] = useState<number | null>(null);
+  const [inspectBookId, setInspectBookId] = useState<number | null>(linkedBookId);
+  const [suggestTitle, setSuggestTitle] = useState<string | null>(null);
+  const [pendingSuggestTitle, setPendingSuggestTitle] = useState<string | null>(null);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [selectedSuggestion, setSelectedSuggestion] = useState<BookSuggestion | null>(null);
+  useEffect(() => {
+    if (isRestoring) return;
+    const location = new URL(window.location.href);
+    const title = location.searchParams.get('suggest')?.trim();
+    if (!title) return;
+    location.searchParams.delete('suggest');
+    window.history.replaceState(window.history.state, '', location);
+    setBookSearch(title);
+    if (!isAuthenticated) {
+      setPendingSuggestTitle(title);
+      openSignInModal();
+    } else if (!isStaff) {
+      setSuggestTitle(title);
+    }
+  }, [isRestoring, isAuthenticated, isStaff, openSignInModal]);
+
   const [borrowModalOpen, setBorrowModalOpen] = useState(false);
   const [pendingBorrowBook, setPendingBorrowBook] = useState<Book | null>(null);
   const [memberBorrowBook, setMemberBorrowBook] = useState<Book | null>(null);
@@ -354,18 +376,20 @@ function LibraryWorkspace() {
   }, [fetchBookshelf, fetchNotifications]);
 
   const handleOpenAddBook = () => {
+    setSelectedSuggestion(null);
     setEditingBook(null);
     setBookFormOpen(true);
   };
 
   const handleOpenEditBook = (book: Book) => {
+    setSelectedSuggestion(null);
     setEditingBook(book);
     setBookFormOpen(true);
   };
 
-  const handleOpenBorrow = (opts?: { bookId?: number; memberId?: number }) => {
+  const handleOpenBorrow = (opts?: { bookId?: number; memberId?: number; book?: Book }) => {
     if (!isStaff) {
-      const book = books.find((candidate) => candidate.id === opts?.bookId);
+      const book = opts?.book ?? books.find((candidate) => candidate.id === opts?.bookId);
       if (!book) {
         setActiveTab('books');
       } else if (!isAuthenticated) {
@@ -382,6 +406,8 @@ function LibraryWorkspace() {
   };
 
   const handleAuthenticated = (authenticatedUser: AuthUser) => {
+    if (pendingSuggestTitle && !hasStaffRole(authenticatedUser.roles)) setSuggestTitle(pendingSuggestTitle);
+    setPendingSuggestTitle(null);
     if (!pendingBorrowBook) return;
     if (hasStaffRole(authenticatedUser.roles)) {
       setBorrowPreselectBookId(pendingBorrowBook.id);
@@ -667,6 +693,11 @@ function LibraryWorkspace() {
             <BooksPage
               books={books}
               wantToRead={isAuthenticated && !isStaff ? wantToRead : undefined}
+              onSuggestBook={title => {
+                if (isAuthenticated) setSuggestTitle(title);
+                else { setPendingSuggestTitle(title); openSignInModal(); }
+              }}
+              onReviewSuggestions={() => setSuggestionsOpen(true)}
               myActiveHolds={bookshelf?.activeHolds ?? []}
               searchQuery={bookSearch}
               onSearchChange={setBookSearch}
@@ -759,6 +790,7 @@ function LibraryWorkspace() {
         onAuthenticated={handleAuthenticated}
         onClose={() => {
           closeSignInModal();
+          setPendingSuggestTitle(null);
           setPendingBorrowBook(null);
         }}
       />
@@ -782,23 +814,39 @@ function LibraryWorkspace() {
         />
       ) : null}
 
+      {isAuthenticated && !isStaff && suggestTitle !== null && (
+        <SuggestBookForm initialTitle={suggestTitle} onClose={() => setSuggestTitle(null)} />
+      )}
+      {isStaff && suggestionsOpen && (
+        <SuggestionInbox onClose={() => setSuggestionsOpen(false)} onAdd={item => {
+          setSuggestionsOpen(false);
+          setEditingBook(null);
+          setSelectedSuggestion(item);
+          setBookFormOpen(true);
+        }} />
+      )}
+
       <BookFormModal
+        suggestion={selectedSuggestion}
         open={bookFormOpen}
         editingBook={editingBook}
         onClose={() => setBookFormOpen(false)}
         onSaved={() => void refreshAllCirculation()}
       />
 
-      <BookDetailModal
+      {!signInModalOpen && !isRestoring && <BookDetailModal
         bookId={inspectBookId}
         myActiveHolds={bookshelf?.activeHolds ?? []}
-        onClose={() => setInspectBookId(null)}
+        onClose={() => {
+          setInspectBookId(null);
+          if (linkedBookId()) window.history.replaceState(null, '', '#books');
+        }}
         onEdit={handleOpenEditBook}
-        onBorrow={(book) => handleOpenBorrow({ bookId: book.id })}
+        onBorrow={(book) => handleOpenBorrow({ bookId: book.id, book })}
         onDelete={setDeletingBook}
         onPlaceHold={handlePlaceHold}
         onCopiesChanged={() => void refreshAllCirculation()}
-      />
+      />}
 
       <BorrowBookModal
         open={borrowModalOpen}

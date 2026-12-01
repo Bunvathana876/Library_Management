@@ -1,5 +1,9 @@
 # AI task handoff
 
+## P0 Step 01 — Verified registration and membership claims
+
+The member application now verifies email before creating credentials. Linking an existing offline profile also requires staff approval. Earlier notes describing immediate registration login are historical. Existing links have no retrospective ownership proof. See the [Step 01 report](P0_STEP_01_REGISTRATION_SECURITY_REPORT.md) and [stabilization checklist](P0_STABILIZATION_CHECKLIST.md) for test evidence and the public release decision.
+
 ## Public website creative refinement · 2026-11-28
 
 The current visitor design uses Instrument Serif and Manrope, a panoramic reading-table hero and new typographic catalog covers. The source and Docker service are in `public-website/`. The local review instance runs at `http://localhost:3220/`. See the [creative refinement report](PUBLIC_WEBSITE_CREATIVE_REFINEMENT_REPORT.md) for the before-and-after images, accessibility checks and performance measurements. The work is on `feature/public-website-creative-refinement`.

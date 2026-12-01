@@ -3,7 +3,6 @@ package com.library.management.service;
 import com.library.management.dto.AccountResponse;
 import com.library.management.dto.ChangePasswordRequest;
 import com.library.management.dto.CreateAccountRequest;
-import com.library.management.dto.RegisterRequest;
 import com.library.management.exception.BusinessRuleException;
 import com.library.management.exception.ResourceNotFoundException;
 import com.library.management.model.AppUser;
@@ -67,24 +66,6 @@ public class AccountService {
     }
 
     @Transactional
-    public AccountResponse registerMember(RegisterRequest request) {
-        String email = normalizeEmail(request.email());
-        if (users.existsByEmail(email)) {
-            throw new BusinessRuleException("An account with this email already exists");
-        }
-
-        AppUser user = new AppUser(
-            email,
-            encoder.encode(request.password()),
-            UserRole.MEMBER
-        );
-
-        AppUser saved = users.save(user);
-        memberService.ensureMemberForEmail(email, request.fullName());
-        return toResponse(saved);
-    }
-
-    @Transactional
     public void changeOwnPassword(String rawEmail, ChangePasswordRequest request) {
         String email = normalizeEmail(rawEmail);
         AppUser user = users.findByEmail(email)
@@ -107,8 +88,11 @@ public class AccountService {
             if (actorEmail != null && user.getEmail().equalsIgnoreCase(actorEmail.trim())) {
                 throw new BusinessRuleException("You cannot disable your own active administrator account");
             }
-            if (user.getRole() == UserRole.ADMIN && users.countByRoleAndEnabledTrue(UserRole.ADMIN) <= 1) {
-                throw new BusinessRuleException("At least one active administrator account must remain enabled");
+            if (user.getRole() == UserRole.ADMIN) {
+                users.lockActiveAdminIds();
+                if (users.countByRoleAndEnabledTrue(UserRole.ADMIN) <= 1) {
+                    throw new BusinessRuleException("At least one active administrator account must remain enabled");
+                }
             }
         }
 

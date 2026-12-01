@@ -288,7 +288,7 @@ All protected endpoints require an HTTP header:
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/login` | **Public** | Authenticate with email & password; returns HS256 JWT access token |
-| `POST` | `/api/auth/register` | **Public** | Self-register a new `MEMBER` account and linked borrower profile |
+| `POST` | `/api/auth/register` | **Public** | Request a verification email (202). See [registration and staff activation](docs/P0_STEP_01_REGISTRATION_SECURITY_REPORT.md) |
 | `POST` | `/api/auth/change-password` | **Authenticated** | Change password for the currently authenticated user |
 | `GET` | `/api/auth/me` | **Authenticated** | Returns current user subject email and granted roles |
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  booksPath,
   coverUrl,
   getCatalog,
   latestAccessions,
@@ -111,8 +110,7 @@ export function BookList({
   );
 }
 
-export function FeaturedShelf() {
-  const { result, retry } = useCatalog<Book[]>(booksPath());
+export function FeaturedShelf({ result, retry }: ReturnType<typeof useCatalog<Book[]>>) {
   return (
     <section className="catalog-section">
       <header className="catalog-mast">

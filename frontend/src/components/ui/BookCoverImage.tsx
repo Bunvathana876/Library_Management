@@ -57,6 +57,7 @@ export function BookCoverImage({
   const placeholder = (
     <span
       className={`${className ?? ''} book-cover-placeholder`.trim()}
+      data-cloth={book.id % 4}
       role={alt ? 'img' : undefined}
       aria-label={alt || undefined}
       aria-hidden={alt ? undefined : true}

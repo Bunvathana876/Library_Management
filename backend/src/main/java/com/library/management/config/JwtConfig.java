@@ -53,7 +53,8 @@ public class JwtConfig {
                 JwtValidators.createDefaultWithIssuer(issuer),
                 jwt -> {
                     var user = users.findByEmail(jwt.getSubject()).orElse(null);
-                    if (user != null && user.isEnabled()
+                    if (user != null && user.isEnabled() && jwt.getExpiresAt() != null
+                            && user.getId().toString().equals(jwt.getClaims().get("account_id"))
                             && user.getTokenVersion().equals(jwt.getClaimAsString("token_version"))
                             && java.util.List.of(user.getRole().name()).equals(jwt.getClaimAsStringList("roles"))) {
                         return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.success();

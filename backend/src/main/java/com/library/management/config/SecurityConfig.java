@@ -91,7 +91,7 @@ public class SecurityConfig {
 
                 // Public authentication
                 .requestMatchers(
-                    HttpMethod.POST, "/api/auth/login", "/api/auth/register"
+                    HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/resend", "/api/auth/verify"
                 ).permitAll()
                 .requestMatchers(
                     HttpMethod.POST, "/api/auth/change-password"
@@ -128,6 +128,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/holds/**")
                     .hasAnyRole("ADMIN", "LIBRARIAN")
 
+                .requestMatchers("/api/membership-claims/**", "/api/membership-claims").hasAnyRole("ADMIN","LIBRARIAN")
+
                 // Admin only
                 .requestMatchers("/api/admin/**")
                     .hasRole("ADMIN")
@@ -136,6 +138,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/books",
                     "/api/books/**",
+                    "/api/book-suggestions",
                     "/api/members",
                     "/api/members/**",
                     "/api/loans",

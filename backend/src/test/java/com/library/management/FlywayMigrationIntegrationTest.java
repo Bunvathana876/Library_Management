@@ -24,7 +24,7 @@ class FlywayMigrationIntegrationTest {
     }
     @Test void freshInstallValidatesChecksumsAndIsRestartSafe() {
         var ds=database(); var flyway=migrate(ds,"latest");
-        flyway.validate(); assertEquals(10,flyway.info().applied().length);
+        flyway.validate(); assertEquals(12,flyway.info().applied().length);
         assertEquals(0,flyway.migrate().migrationsExecuted);
     }
     @Test void populatedV6UpgradePreservesIdentityNotificationsLoansAndFines() {
@@ -36,6 +36,7 @@ class FlywayMigrationIntegrationTest {
         sql.update("INSERT INTO loans(id,book_id,member_id,copy_id,borrowed_on,due_on,returned_on,fine_amount,fine_status) VALUES (1,1,1,1,'2026-01-01','2026-01-15','2026-01-20',2.50,'PAID')");
         sql.update("INSERT INTO notifications(id,recipient_email,type,title,message,reference_key,read_at) VALUES (1,'reader@example.test','ACCOUNT','History','Preserve me','history',CURRENT_TIMESTAMP),(2,'unlinked@example.test','ACCOUNT','Offline','Keep too','offline',NULL)");
         var flyway=migrate(ds,"latest"); flyway.validate();
+        assertEquals(0,sql.queryForObject("SELECT count(*) FROM registration_activations",Integer.class));
         assertEquals(2,sql.queryForObject("SELECT count(*) FROM members",Integer.class));
         assertEquals(1L,sql.queryForObject("SELECT app_user_id FROM members WHERE id=1",Long.class));
         assertNull(sql.queryForObject("SELECT app_user_id FROM members WHERE id=2",Long.class));

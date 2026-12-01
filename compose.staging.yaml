@@ -16,6 +16,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  mailpit:
+    image: axllent/mailpit:latest
+    networks: [database]
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 5s
+      timeout: 5s
+      retries: 10
   api:
     build: ./backend
     restart: unless-stopped
@@ -26,10 +34,15 @@ services:
       SPRING_DATASOURCE_USERNAME: library_user
       SPRING_DATASOURCE_PASSWORD: ${LIBRARY_DB_PASSWORD:?Set an isolated database password}
       LIBRARY_JWT_SECRET_BASE64: ${LIBRARY_JWT_SECRET_BASE64:?Set an isolated JWT signing key}
-      LIBRARY_EMAIL_ENABLED: "false"
+      LIBRARY_EMAIL_ENABLED: "true"
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      LIBRARY_MEMBER_APP_URL: http://127.0.0.1:${STAGING_HTTP_PORT:-3100}/
     networks: [database, web]
     depends_on:
       db:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
     healthcheck:
       test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health/readiness]

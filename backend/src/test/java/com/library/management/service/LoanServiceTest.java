@@ -150,6 +150,7 @@ class LoanServiceTest {
         Book book = new Book("Clean Code", "Robert C. Martin", 2008);
         ReflectionTestUtils.setField(book, "id", 1L);
         Member member = new Member("Dara", "dara@example.com");
+        member.linkAccount(new com.library.management.model.AppUser(member.getEmail(),"unused",com.library.management.model.UserRole.MEMBER));
         ReflectionTestUtils.setField(member, "id", 2L);
 
         LocalDate today = LocalDate.now();
@@ -181,6 +182,7 @@ class LoanServiceTest {
         Book book = new Book("DDIA", "Martin Kleppmann", 2017);
         ReflectionTestUtils.setField(book, "id", 1L);
         Member member = new Member("Dara", "dara@example.com");
+        member.linkAccount(new com.library.management.model.AppUser(member.getEmail(),"unused",com.library.management.model.UserRole.MEMBER));
         LocalDate today = LocalDate.now();
         Loan loan = new Loan(book, member, today, today.plusDays(14));
         ReflectionTestUtils.setField(loan, "id", 11L);
@@ -201,6 +203,7 @@ class LoanServiceTest {
     void shouldRejectOwnRenewalWhenLoanBelongsToAnotherMember() {
         Book book = new Book("DDIA", "Martin Kleppmann", 2017);
         Member member = new Member("Dara", "dara@example.com");
+        member.linkAccount(new com.library.management.model.AppUser(member.getEmail(),"unused",com.library.management.model.UserRole.MEMBER));
         Loan loan = new Loan(book, member, LocalDate.now(), LocalDate.now().plusDays(14));
 
         when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
@@ -360,6 +363,7 @@ class LoanServiceTest {
         Book book = new Book("Date boundaries", "Author", 2020);
         ReflectionTestUtils.setField(book, "id", 1L);
         Member member = new Member("Reader", "reader@example.com");
+        member.linkAccount(new com.library.management.model.AppUser(member.getEmail(),"unused",com.library.management.model.UserRole.MEMBER));
         Loan loan = new Loan(book, member, due.minusDays(14), due);
         when(loanRepository.findBookIdById(1L)).thenReturn(Optional.of(1L));
         when(loanRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(loan));
@@ -396,6 +400,7 @@ class LoanServiceTest {
         Book book = new Book("Fines", "Author", 2020);
         ReflectionTestUtils.setField(book, "id", 1L);
         Member member = new Member("Reader", "reader@example.com");
+        member.linkAccount(new com.library.management.model.AppUser(member.getEmail(),"unused",com.library.management.model.UserRole.MEMBER));
         ReflectionTestUtils.setField(member, "id", 2L);
         Loan loan = new Loan(book, member, today, today.plusDays(14));
         Loan unpaid = new Loan(book, member, today.minusDays(60), today.minusDays(46));

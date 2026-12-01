@@ -38,7 +38,7 @@ The backend provides a title-level availability flag, author text and optional c
 
 ## Membership
 
-Sign-in and join links open the existing member application with `?auth=login#bookshelf` or `?auth=register#bookshelf`. The application consumes the request after checking its existing session. Registration and sign-in use the existing dialogs and Spring Security flow. Registration currently creates a member login and issues a session immediately, subject to the backend's validation. Borrowing eligibility is checked separately by the backend.
+Sign-in and join links open the existing member application with `?auth=login#bookshelf` or `?auth=register#bookshelf`. The application consumes the request after checking its existing session. Registration and sign-in use the existing dialogs and Spring Security flow. Registration requests an email link. The reader sets a password after verification. A match to an offline profile requires a separate identity check and staff approval before sign-in. Borrowing eligibility is checked separately by the backend.
 
 ## Build and verify
 

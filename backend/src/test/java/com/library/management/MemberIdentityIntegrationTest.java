@@ -38,14 +38,14 @@ class MemberIdentityIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void existingOfflineMemberIsLinkedWithoutReplacement() {
+    void existingOfflineMemberRequiresApprovedClaim() {
         Member original = members.save(new Member("Offline reader", "offline@identity.test"));
         assertNull(original.getAccount());
         var user = users.save(new AppUser(original.getEmail(), "unused", UserRole.MEMBER));
-        Member linked = service.ensureMemberForEmail(user.getEmail(), "New name");
-        assertEquals(original.getId(), linked.getId());
-        assertEquals("Offline reader", linked.getFullName());
-        assertEquals(original.getId(), members.findByAccountId(user.getId()).orElseThrow().getId());
+        assertThrows(com.library.management.exception.BusinessRuleException.class,
+            () -> service.ensureMemberForEmail(user.getEmail(), "New name"));
+        assertNull(members.findById(original.getId()).orElseThrow().getAccount());
+        assertEquals("Offline reader", members.findById(original.getId()).orElseThrow().getFullName());
     }
 
     @Test

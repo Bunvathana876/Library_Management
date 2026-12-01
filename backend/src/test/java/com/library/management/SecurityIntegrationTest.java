@@ -46,6 +46,9 @@ class SecurityIntegrationTest extends PostgresIntegrationTest {
         TEST_CREATED_EMAIL
     );
 
+    @Autowired TestRegistrationMail mailbox;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @LocalServerPort
     private int port;
 
@@ -92,6 +95,7 @@ class SecurityIntegrationTest extends PostgresIntegrationTest {
     private void cleanupTestUsers() {
         transactionTemplate.executeWithoutResult(status -> {
             for (String email : TEST_EMAILS) {
+                jdbc.update("DELETE FROM registration_activations WHERE account_id IN (SELECT id FROM app_users WHERE email=?)", email);
                 notificationRepository.deleteAllByRecipientEmailIgnoreCase(email);
                 memberRepository.findByEmailIgnoreCase(email)
                     .ifPresent(member -> {
@@ -255,7 +259,7 @@ class SecurityIntegrationTest extends PostgresIntegrationTest {
     void selfRegistrationPasswordChangeAdminLifecycleAndMemberLifecycle() throws Exception {
         String adminToken = loginAndGetToken(TEST_ADMIN_EMAIL);
 
-        // 1. Public self-registration creates MEMBER account & returns JWT
+        // Complete the email challenge before normal member login.
         HttpResponse<String> registerRes = send(
             "POST",
             "/api/auth/register",
@@ -264,8 +268,12 @@ class SecurityIntegrationTest extends PostgresIntegrationTest {
             """.formatted(TEST_CREATED_EMAIL),
             null
         );
-        assertEquals(201, registerRes.statusCode());
-        String selfToken = objectMapper.readTree(registerRes.body()).get("accessToken").asString();
+        assertEquals(202, registerRes.statusCode());
+        assertTrue(registerRes.body().isBlank());
+        assertEquals(200, send("POST", "/api/auth/verify", objectMapper.writeValueAsString(java.util.Map.of(
+            "token",mailbox.token(TEST_CREATED_EMAIL),"fullName","Self Patron","password","SelfStrongPass123!")),null).statusCode());
+        String selfToken = objectMapper.readTree(send("POST","/api/auth/login",objectMapper.writeValueAsString(java.util.Map.of(
+            "email",TEST_CREATED_EMAIL,"password","SelfStrongPass123!")),null).body()).get("accessToken").asString();
         assertFalse(selfToken.isBlank());
 
         // Self can read My Bookshelf and Notifications

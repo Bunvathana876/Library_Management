@@ -6,5 +6,6 @@ public enum NotificationType {
     DUE_SOON,
     OVERDUE,
     FINE_ASSESSED,
+    SUGGESTED_BOOK_ADDED,
     ACCOUNT
 }
