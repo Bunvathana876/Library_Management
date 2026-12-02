@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
@@ -11,6 +15,42 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.server.ResponseStatusException;
 
 class RegistrationMailTest {
+    private final MockEnvironment environment = new MockEnvironment();
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "http://members.example.test/", "http://localhost:3000/",
+            "https://sub.localhost./", "https://127.2.3.4/", "https://[::1]/",
+            "https://user@members.example.test/", "https://members.example.test/?a",
+            "https://members.example.test/#books"})
+    void rejectsUnsafeProductionUrls(String url) {
+        environment.setActiveProfiles("production");
+        assertThrows(IllegalArgumentException.class,
+                () -> new RegistrationMail(null, url, "library@example.test", true, environment));
+    }
+
+    @Test
+    void stagingCanDeliverALoopbackLink() {
+        environment.setActiveProfiles("production", "staging");
+        assertDoesNotThrow(() -> new RegistrationMail(null, "http://127.0.0.1:3100/",
+                "staging@localhost", true, environment));
+    }
+
+    @Test
+    void productionMailUsesConfiguredSenderAndMemberPath() {
+        environment.setActiveProfiles("production");
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        var sender = mock(JavaMailSender.class);
+        when(provider.getIfAvailable()).thenReturn(sender);
+        var mail = new RegistrationMail(provider, "https://members.example.test/reader/",
+                "library@example.test", true, environment);
+        mail.send("reader@example.test", "fixture");
+        var message = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(sender).send(message.capture());
+        assertEquals("library@example.test", message.getValue().getFrom());
+        assertTrue(message.getValue().getText().contains("\nhttps://members.example.test/reader/#verify=fixture\n"));
+    }
+
     @Test
     void missingOrFailingTransportReportsUnavailable() {
         @SuppressWarnings("unchecked")
@@ -18,7 +58,7 @@ class RegistrationMailTest {
         var email = "reader@example.test";
         var mail =
                 new RegistrationMail(
-                        provider, "https://member.example.test/", "library@example.test", true);
+                        provider, "https://member.example.test/", "library@example.test", true, new MockEnvironment());
         assertEquals(
                 503,
                 assertThrows(ResponseStatusException.class, () -> mail.send(email, "fixture"))

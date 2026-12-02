@@ -44,11 +44,12 @@ services:
 
       LIBRARY_JWT_SECRET_BASE64: ${LIBRARY_JWT_SECRET_BASE64:?Set JWT secret}
 
-      LIBRARY_ADMIN_EMAIL: ${LIBRARY_ADMIN_EMAIL:?Set admin email}
-      LIBRARY_ADMIN_PASSWORD: ${LIBRARY_ADMIN_PASSWORD:?Set admin password}
+      LIBRARY_ADMIN_EMAIL: ${LIBRARY_ADMIN_EMAIL:-}
+      LIBRARY_ADMIN_PASSWORD: ${LIBRARY_ADMIN_PASSWORD:-}
 
       LIBRARY_EMAIL_ENABLED: ${LIBRARY_EMAIL_ENABLED:-false}
       LIBRARY_MEMBER_APP_URL: ${LIBRARY_MEMBER_APP_URL:-http://localhost:3000/}
+      LIBRARY_EMAIL_FROM: ${LIBRARY_EMAIL_FROM:-no-reply@athenaeum.local}
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
 
@@ -93,6 +94,7 @@ services:
     build:
       context: ./public-website
       args:
+        MEMBER_BUILD_MODE: development
         VITE_MEMBER_APP_URL: ${VITE_MEMBER_APP_URL:-http://localhost:3000/}
     restart: unless-stopped
     ports:

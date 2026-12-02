@@ -2,6 +2,7 @@ package com.library.management.service;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
@@ -18,12 +19,16 @@ public class RegistrationMail {
 
     public RegistrationMail(
             ObjectProvider<JavaMailSender> sender,
-            @Value("${app.registration.member-url:http://localhost:3000/}") String url,
+            @Value("${app.registration.member-url}") String url,
             @Value("${app.notifications.email.from}") String from,
-            @Value("${app.notifications.email.enabled:false}") boolean enabled) {
+            @Value("${app.notifications.email.enabled:false}") boolean enabled,
+            Environment environment) {
         this.sender = sender;
         var uri = java.net.URI.create(url);
         boolean local = "localhost".equals(uri.getHost()) || "127.0.0.1".equals(uri.getHost());
+        boolean production = environment.matchesProfiles("production & !staging");
+        if (production && !hasPublicHostname(uri.getHost()))
+            throw new IllegalArgumentException("LIBRARY_MEMBER_APP_URL requires a public HTTPS hostname");
         if (uri.getHost() == null
                 || uri.getFragment() != null
                 || uri.getQuery() != null
@@ -34,6 +39,14 @@ public class RegistrationMail {
         this.applicationUrl = uri.toASCIIString();
         this.from = from;
         this.enabled = enabled;
+    }
+
+    private static boolean hasPublicHostname(String host) {
+        if (host == null) return false;
+        String name = host.toLowerCase(java.util.Locale.ROOT).replaceFirst("\\.$", "");
+        // Require a DNS name, excluding numeric IP spellings and localhost aliases.
+        return name.matches("[a-z0-9.-]+\\.[a-z][a-z0-9-]*")
+                && !name.endsWith(".localhost");
     }
 
     public void send(String email, String token) {
