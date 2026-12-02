@@ -18,6 +18,7 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   auth?: boolean;
+  accessToken?: string;
   skipUnauthorizedHandler?: boolean;
   signal?: AbortSignal;
 }
@@ -39,12 +40,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers['Content-Type'] = 'application/json';
   }
 
-  if (auth) {
-    const token = getToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-  }
+  const token = auth ? options.accessToken ?? getToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(path, {
     method,
@@ -64,7 +61,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
-    if (response.status === 401 && auth && !skipUnauthorizedHandler) {
+    if (response.status === 401 && token && token === getToken() && !signal?.aborted && !skipUnauthorizedHandler) {
       onUnauthorized();
     }
     throw parseProblemDetail(response.status, parsed);

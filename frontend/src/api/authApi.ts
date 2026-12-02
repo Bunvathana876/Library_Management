@@ -7,10 +7,11 @@ import type {
 } from '@/types/api';
 
 export const authApi = {
-  login(request: LoginRequest): Promise<LoginResponse> {
+  login(request: LoginRequest, signal?: AbortSignal): Promise<LoginResponse> {
     return apiRequest<LoginResponse>('/api/auth/login', {
       method: 'POST',
       body: request,
+      signal,
       auth: false,
       skipUnauthorizedHandler: true,
     });
@@ -42,10 +43,11 @@ export const authApi = {
     });
   },
 
-  getMe(signal?: AbortSignal): Promise<AuthUser> {
+  getMe(accessToken: string, signal: AbortSignal): Promise<AuthUser> {
     return apiRequest<AuthUser>('/api/auth/me', {
       method: 'GET',
-      auth: true,
+      accessToken,
+      skipUnauthorizedHandler: true,
       signal,
     });
   },

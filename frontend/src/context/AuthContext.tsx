@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { authApi } from '@/api/authApi';
 import { configureHttpClient } from '@/api/httpClient';
+import { ApiError } from '@/utils/errors';
 import type { AuthUser } from '@/types/api';
 import { hasRole, isAdmin as checkAdmin, isStaff as checkStaff } from '@/utils/roles';
 
@@ -22,6 +23,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isRestoring: boolean;
+  sessionUnavailable: boolean;
+  retrySession: () => Promise<AuthUser | undefined>;
   isStaff: boolean;
   isAdmin: boolean;
   isMember: boolean;
@@ -72,13 +75,17 @@ function saveStoredSession(session: StoredSession | null): void {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isRestoring, setIsRestoring] = useState<boolean>(() => loadStoredSession() !== null);
+  const [isRestoring, setIsRestoring] = useState(session !== null);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
   const [signInMode, setSignInMode] = useState<'login' | 'register'>('login');
   const sessionRef = useRef<StoredSession | null>(session);
-  sessionRef.current = session;
+  const activeRequest = useRef<AbortController | null>(null);
 
   const clearSession = useCallback(() => {
+    activeRequest.current?.abort();
+    setIsRestoring(false);
+    setSessionUnavailable(false);
     saveStoredSession(null);
     sessionRef.current = null;
     setSession(null);
@@ -88,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   configureHttpClient({
     getToken: () => {
       const current = sessionRef.current;
-      if (!current || current.expiresAt <= Date.now()) {
+      if (!user || session !== current || !current || current.expiresAt <= Date.now()) {
         return null;
       }
       return current.accessToken;
@@ -98,42 +105,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   });
 
-  useEffect(() => {
-    if (!session) {
-      setIsRestoring(false);
-      return;
+  const verify = useCallback(async (current: StoredSession, controller: AbortController) => {
+    setIsRestoring(true);
+    setSessionUnavailable(false);
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+      const me = await authApi.getMe(current.accessToken, signal);
+      controller.signal.throwIfAborted();
+      if (current.expiresAt <= Date.now()) throw new ApiError(401, 'Session expired.');
+      setUser(me);
+      setSignInModalOpen(false);
+      return me;
+    } catch (error) {
+      controller.signal.throwIfAborted();
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        clearSession();
+      } else {
+        setUser(null);
+        setSessionUnavailable(true);
+        setSignInModalOpen(false);
+      }
+      throw error;
+    } finally {
+      if (!controller.signal.aborted) setIsRestoring(false);
     }
+  }, [clearSession]);
 
-    let cancelled = false;
+  const beginRequest = useCallback(() => {
+    activeRequest.current?.abort();
     const controller = new AbortController();
+    activeRequest.current = controller;
+    return controller;
+  }, []);
 
-    authApi
-      .getMe(controller.signal)
-      .then((me) => {
-        if (!cancelled) {
-          setUser(me);
-        }
-      })
-      .catch(() => {
-        if (!cancelled && !controller.signal.aborted) {
-          clearSession();
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsRestoring(false);
-        }
-      });
+  const retrySession = useCallback(async () => {
+    const current = sessionRef.current;
+    if (!current) return;
+    try {
+      return await verify(current, beginRequest());
+    } catch {
+      // verify updated the session state or was superseded.
+    }
+  }, [beginRequest, verify]);
 
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [session, clearSession]);
+  useEffect(() => {
+    void retrySession();
+    return () => activeRequest.current?.abort();
+  }, [retrySession]);
 
   // Public-site links open the existing account dialog after session restoration.
   useEffect(() => {
-    if (isRestoring) return;
+    if (isRestoring || sessionUnavailable) return;
     const location = new URL(window.location.href);
     const requested = location.searchParams.get('auth');
     if (requested !== 'login' && requested !== 'register') return;
@@ -143,30 +165,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSignInMode(requested);
       setSignInModalOpen(true);
     }
-  }, [isRestoring, user]);
+  }, [isRestoring, sessionUnavailable, user]);
 
   // Expire the session without re-rendering every auth consumer each second.
   useEffect(() => {
     if (!session) return;
-    const timer = window.setTimeout(clearSession, Math.max(0, session.expiresAt - Date.now()));
+    const timer = window.setTimeout(() => {
+      if (sessionRef.current === session) clearSession();
+    }, Math.max(0, session.expiresAt - Date.now()));
     return () => window.clearTimeout(timer);
   }, [session, clearSession]);
 
   const login = useCallback(async (email: string, password: string): Promise<AuthUser> => {
-    const tokenRes = await authApi.login({ email: email.trim(), password });
+    const controller = beginRequest();
+    // A sign-in attempt can supersede an unfinished restore. Keep its retry available
+    // if the new credentials are rejected before another session is issued.
+    if (sessionRef.current && !user) {
+      setIsRestoring(false);
+      setSessionUnavailable(true);
+    }
+    const tokenRes = await authApi.login({ email: email.trim(), password }, controller.signal);
+    controller.signal.throwIfAborted();
     const nextSession: StoredSession = {
       accessToken: tokenRes.accessToken,
       expiresAt: Date.now() + tokenRes.expiresInSeconds * 1000,
     };
     sessionRef.current = nextSession;
     saveStoredSession(nextSession);
+    setUser(null);
     setSession(nextSession);
 
-    const me = await authApi.getMe();
-    setUser(me);
-    setSignInModalOpen(false);
-    return me;
-  }, []);
+    return verify(nextSession, controller);
+  }, [beginRequest, verify, user]);
 
   const logout = useCallback(() => {
     clearSession();
@@ -187,6 +217,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isAuthenticated: user !== null,
       isRestoring,
+      sessionUnavailable,
+      retrySession,
       isStaff: checkStaff(user?.roles),
       isAdmin: checkAdmin(user?.roles),
       isMember: hasRole(user?.roles, 'MEMBER'),
@@ -201,6 +233,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       user,
       isRestoring,
+      sessionUnavailable,
+      retrySession,
       signInModalOpen,
       signInMode,
       openSignInModal,
