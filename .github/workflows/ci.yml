@@ -57,8 +57,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate local and isolated staging configurations
+      - name: Validate local, staging, and production configurations
         env:
+          MEMBER_HOST: members.example.test
+          PUBLIC_HOST: library.example.test
+          TLS_DIRECTORY: /tmp/validation-tls
+          LIBRARY_EMAIL_FROM: validation@example.invalid
+          SPRING_MAIL_HOST: smtp.example.invalid
+          SPRING_MAIL_USERNAME: validation-only
+          SPRING_MAIL_PASSWORD: validation-only
           LIBRARY_DB_PASSWORD: validation-only
           LIBRARY_JWT_SECRET_BASE64: validation-only
           LIBRARY_ADMIN_EMAIL: validation@example.invalid
@@ -66,3 +73,4 @@ jobs:
         run: |
           docker compose -f compose.yaml config --quiet
           docker compose -f compose.staging.yaml config --quiet
+          docker compose -f compose.production.yaml config --quiet

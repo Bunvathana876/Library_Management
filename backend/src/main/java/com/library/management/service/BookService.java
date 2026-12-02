@@ -278,9 +278,11 @@ public class BookService {
             }
         }
 
-        String shelfLocation = request != null ? normalizeOptionalText(request.shelfLocation()) : copy.getShelfLocation();
-        String conditionNotes = request != null ? normalizeOptionalText(request.conditionNotes()) : copy.getConditionNotes();
-        copy.updateMetadata(nextStatus, shelfLocation, conditionNotes);
+        if (request != null) {
+            copy.updateMetadata(nextStatus,
+                patchText(request.shelfLocation(), copy.getShelfLocation()),
+                patchText(request.conditionNotes(), copy.getConditionNotes()));
+        }
 
         BookCopy saved = bookCopyRepository.save(copy);
         syncBookAvailability(book);
@@ -346,6 +348,11 @@ public class BookService {
             );
         }
         return normalized;
+    }
+
+    // PATCH treats omitted and null fields as unchanged; a blank string explicitly clears a field.
+    private String patchText(String supplied, String current) {
+        return supplied == null ? current : normalizeOptionalText(supplied);
     }
 
     private String normalizeOptionalText(String rawText) {

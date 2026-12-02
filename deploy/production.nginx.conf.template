@@ -1,0 +1,58 @@
+# Only these two names are served. Certificates are provisioned outside Compose.
+server {
+    listen ${HTTPS_PORT} ssl default_server;
+    ssl_reject_handshake on;
+    return 421;
+}
+
+map $http_origin $browser_origin {
+    ""      "$scheme://$http_host";
+    default $http_origin;
+}
+
+resolver 127.0.0.11 valid=10s ipv6=off;
+ssl_certificate /etc/athenaeum/tls/fullchain.pem;
+ssl_certificate_key /etc/athenaeum/tls/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;
+server_tokens off;
+add_header X-Content-Type-Options nosniff always;
+add_header X-Frame-Options DENY always;
+add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+# Reconstruct forwarding metadata at the only published listener. Client-supplied
+# forwarding headers never reach Spring. Preserve bearer authentication and JSON bodies.
+proxy_pass_request_headers off;
+proxy_set_header Host $http_host;
+proxy_set_header X-Forwarded-Host $http_host;
+proxy_set_header X-Forwarded-Proto https;
+proxy_set_header X-Forwarded-Port $server_port;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header Authorization $http_authorization;
+proxy_set_header Content-Type $http_content_type;
+proxy_set_header Accept $http_accept;
+proxy_set_header Origin $http_origin;
+
+server {
+    listen ${HTTPS_PORT} ssl;
+    server_name ${MEMBER_HOST};
+    root /usr/share/nginx/html;
+    if ($browser_origin != "$scheme://$http_host") { return 403; }
+    location /api/ {
+        set $backend http://api:8080;
+        proxy_pass $backend;
+    }
+    location /actuator { return 404; }
+    location /assets/ { expires 1y; try_files $uri =404; }
+    location = /index.html { expires -1; }
+    location / { try_files $uri $uri/ /index.html; }
+}
+
+server {
+    listen ${HTTPS_PORT} ssl;
+    server_name ${PUBLIC_HOST};
+    if ($browser_origin != "$scheme://$http_host") { return 403; }
+    location / {
+        set $website http://public-website:80;
+        proxy_pass $website;
+    }
+}

@@ -74,7 +74,7 @@ function linkedBookId() {
 }
 
 function LibraryWorkspace() {
-  const { user, isAuthenticated, isRestoring, isStaff, signInModalOpen, signInMode, openSignInModal, closeSignInModal } = useAuth();
+  const { user, isAuthenticated, isRestoring, sessionUnavailable, retrySession, isStaff, signInModalOpen, signInMode, openSignInModal, closeSignInModal } = useAuth();
   const { notify } = useToast();
 
   const wantToRead = useWantToRead(isStaff ? undefined : user?.email);
@@ -146,7 +146,7 @@ function LibraryWorkspace() {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [selectedSuggestion, setSelectedSuggestion] = useState<BookSuggestion | null>(null);
   useEffect(() => {
-    if (isRestoring) return;
+    if (isRestoring || sessionUnavailable) return;
     const location = new URL(window.location.href);
     const title = location.searchParams.get('suggest')?.trim();
     if (!title) return;
@@ -159,7 +159,7 @@ function LibraryWorkspace() {
     } else if (!isStaff) {
       setSuggestTitle(title);
     }
-  }, [isRestoring, isAuthenticated, isStaff, openSignInModal]);
+  }, [isRestoring, sessionUnavailable, isAuthenticated, isStaff, openSignInModal]);
 
   const [borrowModalOpen, setBorrowModalOpen] = useState(false);
   const [pendingBorrowBook, setPendingBorrowBook] = useState<Book | null>(null);
@@ -665,6 +665,15 @@ function LibraryWorkspace() {
         />
 
         <main id="main-content" tabIndex={-1} className="page-content">
+          {sessionUnavailable && (
+            <div className="alert alert-danger alert-row" role="alert">
+              <span>Your session could not be verified. Retry when the connection is available.</span>
+              <button className="btn btn-secondary btn-sm" onClick={async () => {
+                const verified = await retrySession();
+                if (verified) handleAuthenticated(verified);
+              }}>Retry session</button>
+            </div>
+          )}
           {isStaff && staffDataError && ['overview', 'loans', 'members'].includes(activeTab) ? <div className="alert alert-danger alert-row" role="alert"><span>{staffDataError}</span><button className="btn btn-secondary btn-sm" onClick={() => void fetchStaffData()}>Retry circulation</button></div> : null}
           {activeTab === 'overview' ? (
             <OverviewPage

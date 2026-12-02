@@ -3,3 +3,5 @@ dist
 .git
 .vscode
 *.local
+.env
+.env.*

@@ -1,19 +1,101 @@
-# Overlay for compose.yaml. Use a dedicated production env file.
+# Standalone production stack. See docs/PRODUCTION.md.
 services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: library_db
+      POSTGRES_USER: library_user
+      POSTGRES_PASSWORD: ${LIBRARY_DB_PASSWORD:?Set a generated production database password}
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        if [ "$${#POSTGRES_PASSWORD}" -lt 32 ]; then
+          echo 'Use a randomly generated production database password of at least 32 characters' >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - production_pg_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U library_user -d library_db]
+      interval: 5s
+      timeout: 5s
+      retries: 20
   api:
+    build: ./backend
+    restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: production
-      LIBRARY_ADMIN_EMAIL: ""
-      LIBRARY_ADMIN_PASSWORD: ""
-      LIBRARY_MEMBER_APP_URL: ${LIBRARY_MEMBER_APP_URL:?Set the HTTPS member application URL}
+      SPRING_CONFIG_IMPORT: ""
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/library_db
+      SPRING_DATASOURCE_USERNAME: library_user
+      SPRING_DATASOURCE_PASSWORD: ${LIBRARY_DB_PASSWORD:?Set a generated production database password}
+      LIBRARY_JWT_SECRET_BASE64: ${LIBRARY_JWT_SECRET_BASE64:?Set a generated production JWT signing key}
       LIBRARY_EMAIL_ENABLED: "true"
-      LIBRARY_EMAIL_FROM: ${LIBRARY_EMAIL_FROM:?Set the verified SMTP sender}
-      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:?Set the SMTP provider host}
+      LIBRARY_EMAIL_FROM: ${LIBRARY_EMAIL_FROM:?Set the verified sender}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:?Set the SMTP provider hostname}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:?Set the SMTP username}
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?Set the SMTP credential}
+      LIBRARY_MEMBER_APP_URL: &member_url https://${MEMBER_HOST:?Set the member hostname}:${HTTPS_PORT:-443}/
+    networks: [database, web]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health/readiness]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+    stop_grace_period: 35s
   public-website:
     build:
+      context: ./public-website
       args:
         MEMBER_BUILD_MODE: production
-        VITE_MEMBER_APP_URL: ${LIBRARY_MEMBER_APP_URL:?Set the HTTPS member application URL}
+        VITE_MEMBER_APP_URL: *member_url
+    restart: unless-stopped
+    networks: [web]
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1/]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      MEMBER_HOST: ${MEMBER_HOST:?Set the member hostname}
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set a different public website hostname}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+      NGINX_ENVSUBST_FILTER: '^(MEMBER_HOST|PUBLIC_HOST|HTTPS_PORT)$$'
+    volumes:
+      - ./deploy/production.nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_DIRECTORY:?Directory containing fullchain.pem and privkey.pem}:/etc/athenaeum/tls:ro
+    ports:
+      - "${HTTPS_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
+    networks: [web]
+    depends_on:
+      api:
+        condition: service_healthy
+      public-website:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q --spider --no-check-certificate "https://$$MEMBER_HOST:$$HTTPS_PORT/"']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    extra_hosts:
+      - "${MEMBER_HOST}:127.0.0.1"
+
+networks:
+  database:
+    internal: true
+  web:
+volumes:
+  production_pg_data:
