@@ -5,7 +5,8 @@ RUN npm ci
 COPY . .
 ARG VITE_MEMBER_APP_URL
 ENV VITE_MEMBER_APP_URL=$VITE_MEMBER_APP_URL
-RUN npm run build
+ARG MEMBER_BUILD_MODE=production
+RUN npm run build -- --mode "$MEMBER_BUILD_MODE"
 
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

@@ -28,7 +28,7 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: production
+      SPRING_PROFILES_ACTIVE: production,staging
       SPRING_CONFIG_IMPORT: ""
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/library_db
       SPRING_DATASOURCE_USERNAME: library_user

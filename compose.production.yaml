@@ -1,0 +1,19 @@
+# Overlay for compose.yaml. Use a dedicated production env file.
+services:
+  api:
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      LIBRARY_ADMIN_EMAIL: ""
+      LIBRARY_ADMIN_PASSWORD: ""
+      LIBRARY_MEMBER_APP_URL: ${LIBRARY_MEMBER_APP_URL:?Set the HTTPS member application URL}
+      LIBRARY_EMAIL_ENABLED: "true"
+      LIBRARY_EMAIL_FROM: ${LIBRARY_EMAIL_FROM:?Set the verified SMTP sender}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:?Set the SMTP provider host}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:?Set the SMTP username}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?Set the SMTP credential}
+  public-website:
+    build:
+      args:
+        MEMBER_BUILD_MODE: production
+        VITE_MEMBER_APP_URL: ${LIBRARY_MEMBER_APP_URL:?Set the HTTPS member application URL}
