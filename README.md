@@ -399,7 +399,11 @@ npm run build
 
 ---
 
-## ⚙️ Configuration & Environment Variables
+## Production deployment
+
+Use the standalone production Compose file for the HTTPS public catalog and member application. Host configuration, first start, backups and recovery are in the [production runbook](docs/PRODUCTION.md).
+
+## ⚙️ Local configuration & environment variables
 
 | Variable | Required | Default in `.env.example` | Description |
 | :--- | :---: | :--- | :--- |
