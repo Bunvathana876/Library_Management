@@ -1,6 +1,10 @@
 
 package com.library.management;
 
+import com.library.management.model.Book;
+import com.library.management.model.BookCopy;
+import com.library.management.model.BookCopyStatus;
+import com.library.management.repository.BookCopyRepository;
 import com.library.management.model.Member;
 import com.library.management.model.Loan;
 import com.library.management.repository.BookRepository;
@@ -9,6 +13,8 @@ import com.library.management.repository.LoanRepository;
 import com.library.management.repository.MemberRepository;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -66,6 +73,54 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     ObjectMapper objectMapper;
+
+    @Autowired
+    BookCopyRepository copies;
+
+    private BookCopy copyForPatch(BookCopyStatus status) {
+        Book book = bookRepository.save(new Book("Patch fixture", "Library", 2026));
+        return copies.save(new BookCopy(book, "PATCH-" + book.getId(), status, "Shelf A", "Hardcover"));
+    }
+
+    private ResultActions patchCopy(BookCopy copy, String json) throws Exception {
+        String token = tokenFor(users.findByEmail("librarian@test.local").orElseThrow());
+        return mvc.perform(patch("/api/books/{book}/copies/{copy}", copy.getBook().getId(), copy.getId())
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "CLEARED", textBlock = """
+        {"status":"DAMAGED"}                                     | DAMAGED   | Shelf A  | Hardcover
+        {"shelfLocation":" Shelf B "}                            | AVAILABLE | Shelf B  | Hardcover
+        {"conditionNotes":" Rebound "}                           | AVAILABLE | Shelf A  | Rebound
+        {"status":null,"shelfLocation":null,"conditionNotes":null} | AVAILABLE | Shelf A  | Hardcover
+        {"shelfLocation":""}                                     | AVAILABLE | CLEARED  | Hardcover
+        {"conditionNotes":"   "}                                 | AVAILABLE | Shelf A  | CLEARED
+        """)
+    void patchChangesOnlySuppliedCopyFields(String json, BookCopyStatus status, String shelf, String notes)
+            throws Exception {
+        BookCopy copy = copyForPatch(BookCopyStatus.AVAILABLE);
+        patchCopy(copy, json).andExpect(status().isOk());
+        BookCopy stored = copies.findById(copy.getId()).orElseThrow();
+        assertEquals(status, stored.getStatus());
+        assertEquals(shelf, stored.getShelfLocation());
+        assertEquals(notes, stored.getConditionNotes());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"AVAILABLE,LOANED,409", "AVAILABLE,ON_HOLD,409", "LOANED,DAMAGED,409",
+                "ON_HOLD,AVAILABLE,409", "AVAILABLE,UNKNOWN,400"})
+    void rejectedCopyStatusLeavesMetadataIntact(BookCopyStatus initial, String next, int expected)
+            throws Exception {
+        BookCopy copy = copyForPatch(initial);
+        patchCopy(copy, "{\"status\":\"" + next + "\",\"conditionNotes\":\"\"}")
+            .andExpect(status().is(expected));
+        BookCopy stored = copies.findById(copy.getId()).orElseThrow();
+        assertEquals(initial, stored.getStatus());
+        assertEquals("Shelf A", stored.getShelfLocation());
+        assertEquals("Hardcover", stored.getConditionNotes());
+    }
 
     @Test
     void publicCanViewBooks() throws Exception {

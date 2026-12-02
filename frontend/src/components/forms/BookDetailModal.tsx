@@ -140,11 +140,7 @@ export function BookDetailModal({
     if (!book) return;
     setCopyBusyId(copy.id);
     try {
-      await booksApi.updateCopy(book.id, copy.id, {
-        status: nextStatus,
-        shelfLocation: copy.shelfLocation,
-        conditionNotes: copy.conditionNotes,
-      });
+      await booksApi.updateCopy(book.id, copy.id, { status: nextStatus });
       await refreshBookAndCopies(book.id);
       onCopiesChanged?.();
       notify({
