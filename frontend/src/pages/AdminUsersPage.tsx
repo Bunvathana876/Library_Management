@@ -117,7 +117,7 @@ export function AdminUsersPage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (!form.checkValidity()) {
+    if (!form.checkValidity() || new TextEncoder().encode(password).length > 72) {
       const collected: SummaryErrorItem[] = [];
       const emailEl = form.elements.namedItem('email') as HTMLInputElement | null;
       const passEl = form.elements.namedItem('password') as HTMLInputElement | null;
@@ -128,11 +128,11 @@ export function AdminUsersPage() {
           message: 'Enter a valid email address.',
         });
       }
-      if (passEl && !passEl.validity.valid) {
+      if (passEl && (!passEl.validity.valid || new TextEncoder().encode(password).length > 72)) {
         collected.push({
           fieldId: 'admin-user-password',
           label: 'Initial password',
-          message: 'Password must be between 12 and 72 characters.',
+          message: 'Password must have at least 12 characters and at most 72 UTF-8 bytes.',
         });
       }
       setSummaryErrors(collected);
@@ -231,7 +231,7 @@ export function AdminUsersPage() {
 
   const handleResetPasswordSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!resetTarget || resetPasswordVal.length < 12) return;
+    if (!resetTarget || resetPasswordVal.length < 12 || new TextEncoder().encode(resetPasswordVal).length > 72) return;
     setResetBusy(true);
     try {
       await adminApi.resetPassword(resetTarget.id, resetPasswordVal);
@@ -508,7 +508,7 @@ export function AdminUsersPage() {
                 </button>
               </div>
               <ul id="admin-user-password-rules" className="rules-list">
-                <li>12 to 72 characters ({password.length}/72 entered)</li>
+                <li>At least 12 characters and at most 72 UTF-8 bytes ({new TextEncoder().encode(password).length}/72 bytes)</li>
               </ul>
               <div className="input-with-action">
                 <input
@@ -519,8 +519,7 @@ export function AdminUsersPage() {
                   autoComplete="new-password"
                   required
                   minLength={12}
-                  maxLength={72}
-                  value={password}
+                                    value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   aria-describedby="admin-user-password-rules"
                   data-error="admin-user-password-error"
@@ -548,7 +547,7 @@ export function AdminUsersPage() {
                 </div>
                 <div className="strength-caption">
                   <span>Password strength: <strong>{strength.label}</strong></span>
-                  <span className="mono">{password.length}/72</span>
+                  <span className="mono">{new TextEncoder().encode(password).length}/72 bytes</span>
                 </div>
               </div>
               <div
@@ -556,7 +555,7 @@ export function AdminUsersPage() {
                 className="field-error"
                 data-visible={fieldErrors.password ? 'true' : undefined}
               >
-                {fieldErrors.password || 'Password must be between 12 and 72 characters.'}
+                {fieldErrors.password || 'Password must have at least 12 characters and at most 72 UTF-8 bytes.'}
               </div>
             </div>
 
@@ -743,8 +742,7 @@ export function AdminUsersPage() {
                   autoComplete="new-password"
                   required
                   minLength={12}
-                  maxLength={72}
-                  autoFocus
+                                    autoFocus
                   value={resetPasswordVal}
                   onChange={(e) => setResetPasswordVal(e.target.value)}
                 />
@@ -757,7 +755,7 @@ export function AdminUsersPage() {
                   {showResetPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                 </button>
               </div>
-              <span className="field-hint">Must be 12–72 characters.</span>
+              <span className="field-hint">At least 12 characters and at most 72 UTF-8 bytes.</span>
             </div>
           </div>
           <div className="modal-footer">
@@ -767,7 +765,7 @@ export function AdminUsersPage() {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={resetBusy || resetPasswordVal.length < 12}
+              disabled={resetBusy || resetPasswordVal.length < 12 || new TextEncoder().encode(resetPasswordVal).length > 72}
             >
               {resetBusy ? 'Resetting…' : 'Set New Password'}
             </button>

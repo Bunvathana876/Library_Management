@@ -69,6 +69,19 @@ class LoginLimitsIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void oversizedPasswordsHaveGenericErrorsAndConsumeTheFailedLoginBudget() throws Exception {
+        String oversized = "a".repeat(73);
+        for (String email : new String[]{READER, "missing@login.test"}) {
+            login(email, oversized, IP).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+            login(email, oversized, IP).andExpect(status().isUnauthorized());
+            login(email, PASSWORD, IP).andExpect(status().isTooManyRequests());
+            expireWindows();
+        }
+        login(READER, PASSWORD, IP).andExpect(status().isOk());
+    }
+
+    @Test
     void limitsAddressAcrossAccountsAndAdmitsOtherAddresses() throws Exception {
         for (int i = 0; i < 3; i++) {
             login("unknown" + i + "@login.test", "incorrect", IP).andExpect(status().isUnauthorized());

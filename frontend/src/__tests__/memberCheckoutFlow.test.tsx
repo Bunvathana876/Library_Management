@@ -153,6 +153,14 @@ it('keeps a missing title through sign-in and submits the reader’s suggestion'
   expect(container.querySelector('dialog[open]')).toBeNull();
 });
 
+it('shows guests catalog availability without requesting copy inventory', async () => {
+  await act(async () => root.render(<App />));
+  await click('Details');
+  expect(dialog().textContent).toContain('1 of 1 available');
+  expect(dialog().querySelector('[aria-label="Physical copy inventory"]')).toBeNull();
+  expect(booksApi.listCopies).not.toHaveBeenCalled();
+});
+
 it('opens the linked book after public-site sign-in even outside the loaded catalog', async () => {
   window.history.replaceState(null, '', '/?auth=login#books/42');
   vi.mocked(booksApi.listBooks).mockResolvedValue([]);
@@ -160,6 +168,8 @@ it('opens the linked book after public-site sign-in even outside the loaded cata
   await authenticate();
   expect(window.location.hash).toBe('#books/42');
   expect(dialog().textContent).toContain(book.title);
+  expect(booksApi.listCopies).not.toHaveBeenCalled();
+  expect(dialog().querySelector('[aria-label="Physical copy inventory"]')).toBeNull();
   await click('Borrow', dialog());
   await click('Confirm Borrow', dialog());
   expect(memberPortalApi.borrowBook).toHaveBeenCalledExactlyOnceWith(42);

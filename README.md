@@ -298,7 +298,7 @@ All protected endpoints require an HTTP header:
 | `GET` | `/api/books` | **Public** | List books with optional `?search=` and `?category=` filters |
 | `GET` | `/api/books/categories` | **Public** | List distinct catalog categories |
 | `GET` | `/api/books/{id}` | **Public** | Get detailed information & copy counts for a specific book |
-| `GET` | `/api/books/{id}/copies` | **Public** | List individual physical copies and barcodes for a title |
+| `GET` | `/api/books/{id}/copies` | **STAFF / ADMIN** | List individual physical copies and barcodes for a title |
 | `POST` | `/api/books/{id}/copies` | **STAFF / ADMIN** | Add a new physical copy (`CPY-xxxx-xx` or custom barcode) |
 | `PATCH` | `/api/books/{id}/copies/{copyId}` | **STAFF / ADMIN** | Update copy shelf location, condition notes, or `AVAILABLE`/`DAMAGED`/`LOST` status |
 | `DELETE` | `/api/books/{id}/copies/{copyId}` | **STAFF / ADMIN** | Remove an unused extra physical copy |

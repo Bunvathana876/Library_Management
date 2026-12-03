@@ -41,7 +41,6 @@ export const booksApi = {
   listCopies(bookId: number, signal?: AbortSignal): Promise<BookCopyResponse[]> {
     return apiRequest<BookCopyResponse[]>(`/api/books/${bookId}/copies`, {
       method: 'GET',
-      auth: false,
       signal,
     });
   },

@@ -858,7 +858,7 @@ function LibraryWorkspace() {
       />}
 
       <BorrowBookModal
-        open={borrowModalOpen}
+        open={isStaff && borrowModalOpen}
         books={books}
         members={members}
         activeHolds={activeHolds}
@@ -870,7 +870,7 @@ function LibraryWorkspace() {
       />
 
       <CirculationScannerModal
-        open={scannerOpen}
+        open={isStaff && scannerOpen}
         initialMode={scannerMode}
         books={books}
         members={members}

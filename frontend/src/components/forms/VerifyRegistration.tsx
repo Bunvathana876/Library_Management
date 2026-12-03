@@ -68,7 +68,6 @@ export function VerifyRegistration({ token }: { token: string }) {
               type="password"
               autoComplete="new-password"
               minLength={12}
-              maxLength={72}
               required
             />
           </label>

@@ -41,11 +41,12 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
   }, [open]);
 
   const strength = evaluatePasswordStrength(newPassword);
+  const passwordBytes = new TextEncoder().encode(newPassword).length;
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (!form.checkValidity()) {
+    if (!form.checkValidity() || passwordBytes > 72) {
       const collected: SummaryErrorItem[] = [];
       if (!currentPassword) {
         collected.push({
@@ -54,11 +55,11 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
           message: 'Enter your current password.',
         });
       }
-      if (newPassword.length < 12 || newPassword.length > 72) {
+      if (newPassword.length < 12 || passwordBytes > 72) {
         collected.push({
           fieldId: 'change-new-password',
           label: 'New password',
-          message: 'New password must be between 12 and 72 characters.',
+          message: 'New password must be at least 12 characters and at most 72 UTF-8 bytes.',
         });
       }
       setSummaryErrors(collected);
@@ -152,7 +153,7 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
               New password
             </label>
             <span id="change-new-password-hint" className="field-hint">
-              Between 12 and 72 characters.
+              At least 12 characters and at most 72 UTF-8 bytes.
             </span>
             <div className="input-with-action">
               <input
@@ -164,7 +165,6 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
                 enterKeyHint="done"
                 required
                 minLength={12}
-                maxLength={72}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 aria-describedby="change-new-password-hint"
@@ -193,12 +193,12 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
               </div>
               <div className="strength-caption">
                 <span>Strength: <strong>{strength.label}</strong></span>
-                <span className="mono">{newPassword.length}/72</span>
+                <span className="mono">{passwordBytes}/72 bytes</span>
               </div>
             </div>
             <div id="change-new-password-error" className="field-error">
               <AlertCircle size={14} aria-hidden="true" />
-              <span>New password must be between 12 and 72 characters.</span>
+              <span>New password must be at least 12 characters and at most 72 UTF-8 bytes.</span>
             </div>
           </div>
         </div>

@@ -21,7 +21,7 @@ public class RegistrationController {
     public record VerifyRequest(
             @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String token,
             @NotBlank @Size(max = 120) String fullName,
-            @NotBlank @Size(min = 12, max = 72) String password) {}
+            @NotBlank @Size(min = 12, max = 72) @com.library.management.dto.WithinBcryptLimit String password) {}
 
     public record Approval(@NotNull @AssertTrue Boolean identityChecked) {}
 
