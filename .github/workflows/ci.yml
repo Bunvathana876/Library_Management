@@ -31,7 +31,7 @@ jobs:
           ./mvnw -B verify
 
   frontend-test:
-    name: ${{ matrix.app }} Tests & Build
+    name: Test and build ${{ matrix.app }}
     strategy:
       matrix:
         app: [frontend, public-website]
@@ -58,6 +58,17 @@ jobs:
           npm run typecheck
           npm test
           npm run build
+
+  frontend-checks:
+    name: Frontend Tests & Build
+    needs: frontend-test
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both frontend builds to pass
+        env:
+          FRONTEND_RESULT: ${{ needs.frontend-test.result }}
+        run: test "$FRONTEND_RESULT" = success
 
   compose-validation:
     runs-on: ubuntu-latest
