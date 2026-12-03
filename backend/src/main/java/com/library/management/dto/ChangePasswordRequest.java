@@ -9,5 +9,6 @@ public record ChangePasswordRequest(
 
     @NotBlank(message = "New password is required")
     @Size(min = 12, max = 72, message = "New password must be between 12 and 72 characters")
+    @WithinBcryptLimit
     String newPassword
 ) {}

@@ -103,17 +103,12 @@ public class SecurityConfig {
                     "/actuator/health/**"
                 ).permitAll()
 
-                // Staff-only ISBN metadata lookup (must precede public GET /api/books/**)
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/books/isbn/**"
-                ).hasAnyRole("ADMIN", "LIBRARIAN")
-
-                // Public book catalog
+                // Public catalog summaries. Other book routes use the staff rule below.
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/books",
-                    "/api/books/**"
+                    "/api/books/categories",
+                    "/api/books/{id:[0-9]+}"
                 ).permitAll()
 
                 // Logged-in users (member self-service & holds)

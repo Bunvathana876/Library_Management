@@ -13,6 +13,7 @@ public record CreateAccountRequest(
 
     @NotBlank
     @Size(min = 12, max = 72)
+    @WithinBcryptLimit
     String password,
 
     @NotNull

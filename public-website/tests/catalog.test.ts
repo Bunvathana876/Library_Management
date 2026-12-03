@@ -40,6 +40,13 @@ it("rejects malformed or executable cover URLs", () => {
     "https://example.org/cover.jpg",
   );
 });
+it("resolves a root-relative cover against the public asset origin", () => {
+  vi.stubGlobal("window", { location: { origin: "https://library.example.test" } });
+  expect(coverUrl({ ...book, coverUrl: "/images/reading-640.webp" })).toBe(
+    "https://library.example.test/images/reading-640.webp",
+  );
+  expect(coverUrl({ ...book, coverUrl: "//another.example.test/image.webp" })).toBeNull();
+});
 it("reads without credentials and reuses fresh successful responses", async () => {
   const fetch = vi.fn().mockResolvedValue(Response.json([book]));
   vi.stubGlobal("fetch", fetch);

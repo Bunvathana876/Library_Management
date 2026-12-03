@@ -1,5 +1,5 @@
 import { useConfirmation } from '@/hooks/useConfirmation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { booksApi } from '@/api/booksApi';
 import { BookCoverImage } from '@/components/ui/BookCoverImage';
@@ -64,16 +64,16 @@ export function BookDetailModal({
   const [newCopyNotes, setNewCopyNotes] = useState('');
   const [copyBusyId, setCopyBusyId] = useState<number | 'add' | null>(null);
 
-  const refreshBookAndCopies = async (targetId: number, signal?: AbortSignal) => {
+  const refreshBookAndCopies = useCallback(async (targetId: number, signal?: AbortSignal) => {
     const [bookData, copyList] = await Promise.all([
       booksApi.getBook(targetId, signal),
-      booksApi.listCopies(targetId, signal).catch(() => []),
+      isStaff ? booksApi.listCopies(targetId, signal) : [],
     ]);
     if (!signal?.aborted) {
       setBook(bookData);
       setCopies(copyList);
     }
-  };
+  }, [isStaff]);
 
   useEffect(() => {
     if (bookId === null) {
@@ -102,7 +102,7 @@ export function BookDetailModal({
       });
 
     return () => controller.abort();
-  }, [bookId]);
+  }, [bookId, refreshBookAndCopies]);
 
   const handleAddCopy = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -278,12 +278,12 @@ export function BookDetailModal({
                 </div>
               </dl>
 
-              <section className="copy-inventory-section" aria-label="Physical copy inventory">
-                <div className="copy-inventory-header">
-                  <h3 className="card-title">
-                    Physical Copies ({copies.length})
-                  </h3>
-                  {isStaff ? (
+              {isStaff && (
+                <section className="copy-inventory-section" aria-label="Physical copy inventory">
+                  <div className="copy-inventory-header">
+                    <h3 className="card-title">
+                      Physical Copies ({copies.length})
+                    </h3>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
@@ -292,104 +292,104 @@ export function BookDetailModal({
                       <Plus size={14} aria-hidden="true" />
                       <span>{showAddCopy ? 'Hide Form' : 'Add Copy'}</span>
                     </button>
+                  </div>
+
+                  {showAddCopy ? (
+                    <form className="copy-add-form" onSubmit={handleAddCopy}>
+                      <input
+                        type="text"
+                        className="input-control mono"
+                        placeholder="Barcode (auto if blank)"
+                        aria-label="New copy barcode"
+                        maxLength={64}
+                        value={newCopyBarcode}
+                        onChange={(e) => setNewCopyBarcode(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        className="input-control"
+                        placeholder={book.shelfLocation || 'Shelf (e.g. CS-204)'}
+                        aria-label="New copy shelf location"
+                        maxLength={60}
+                        value={newCopyShelf}
+                        onChange={(e) => setNewCopyShelf(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        className="input-control"
+                        placeholder="Condition note (optional)"
+                        aria-label="New copy condition note"
+                        maxLength={255}
+                        value={newCopyNotes}
+                        onChange={(e) => setNewCopyNotes(e.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        className="btn btn-primary btn-sm"
+                        disabled={copyBusyId === 'add'}
+                      >
+                        {copyBusyId === 'add' ? 'Adding…' : 'Save Copy'}
+                      </button>
+                    </form>
                   ) : null}
-                </div>
 
-                {isStaff && showAddCopy ? (
-                  <form className="copy-add-form" onSubmit={handleAddCopy}>
-                    <input
-                      type="text"
-                      className="input-control mono"
-                      placeholder="Barcode (auto if blank)"
-                      aria-label="New copy barcode"
-                      maxLength={64}
-                      value={newCopyBarcode}
-                      onChange={(e) => setNewCopyBarcode(e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      className="input-control"
-                      placeholder={book.shelfLocation || 'Shelf (e.g. CS-204)'}
-                      aria-label="New copy shelf location"
-                      maxLength={60}
-                      value={newCopyShelf}
-                      onChange={(e) => setNewCopyShelf(e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      className="input-control"
-                      placeholder="Condition note (optional)"
-                      aria-label="New copy condition note"
-                      maxLength={255}
-                      value={newCopyNotes}
-                      onChange={(e) => setNewCopyNotes(e.target.value)}
-                    />
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-sm"
-                      disabled={copyBusyId === 'add'}
-                    >
-                      {copyBusyId === 'add' ? 'Adding…' : 'Save Copy'}
-                    </button>
-                  </form>
-                ) : null}
-
-                {copies.length === 0 ? (
-                  <p className="field-hint">No individual copy records registered yet.</p>
-                ) : (
-                  <div className="copy-list">
-                    {copies.map((copy) => {
-                      const lockedStatus = copy.status === 'LOANED' || copy.status === 'ON_HOLD';
-                      return (
-                        <div key={copy.id} className="copy-item-row">
-                          <div className="copy-item-meta">
-                            <span className="catalog-id-badge mono">{copy.barcode}</span>
-                            <StatusBadge tone={copyStatusTone(copy.status)}>
-                              {formatCopyStatus(copy.status)}
-                            </StatusBadge>
-                            {copy.shelfLocation ? (
-                              <span className="table-subline mono">Shelf {copy.shelfLocation}</span>
-                            ) : null}
-                            {copy.conditionNotes ? (
-                              <span className="table-subline">· {copy.conditionNotes}</span>
-                            ) : null}
-                          </div>
-
-                          {isStaff && !lockedStatus ? (
-                            <div className="row-actions">
-                              <select
-                                className="select-control copy-status-select"
-                                aria-label={`Condition status for ${copy.barcode}`}
-                                value={copy.status}
-                                disabled={copyBusyId === copy.id}
-                                onChange={(e) =>
-                                  void handleCopyStatusChange(copy, e.target.value as BookCopyStatus)
-                                }
-                              >
-                                <option value="AVAILABLE">Available</option>
-                                <option value="DAMAGED">Damaged</option>
-                                <option value="LOST">Lost</option>
-                              </select>
-                              {copies.length > 1 ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-soft-danger btn-icon icon-square-btn"
-                                  disabled={copyBusyId === copy.id}
-                                  aria-label={`Delete copy ${copy.barcode}`}
-                                  title="Delete copy"
-                                  onClick={() => void handleDeleteCopy(copy)}
-                                >
-                                  <Trash2 size={13} aria-hidden="true" />
-                                </button>
+                  {copies.length === 0 ? (
+                    <p className="field-hint">No individual copy records registered yet.</p>
+                  ) : (
+                    <div className="copy-list">
+                      {copies.map((copy) => {
+                        const lockedStatus = copy.status === 'LOANED' || copy.status === 'ON_HOLD';
+                        return (
+                          <div key={copy.id} className="copy-item-row">
+                            <div className="copy-item-meta">
+                              <span className="catalog-id-badge mono">{copy.barcode}</span>
+                              <StatusBadge tone={copyStatusTone(copy.status)}>
+                                {formatCopyStatus(copy.status)}
+                              </StatusBadge>
+                              {copy.shelfLocation ? (
+                                <span className="table-subline mono">Shelf {copy.shelfLocation}</span>
+                              ) : null}
+                              {copy.conditionNotes ? (
+                                <span className="table-subline">· {copy.conditionNotes}</span>
                               ) : null}
                             </div>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
+
+                            {!lockedStatus ? (
+                              <div className="row-actions">
+                                <select
+                                  className="select-control copy-status-select"
+                                  aria-label={`Condition status for ${copy.barcode}`}
+                                  value={copy.status}
+                                  disabled={copyBusyId === copy.id}
+                                  onChange={(e) =>
+                                    void handleCopyStatusChange(copy, e.target.value as BookCopyStatus)
+                                  }
+                                >
+                                  <option value="AVAILABLE">Available</option>
+                                  <option value="DAMAGED">Damaged</option>
+                                  <option value="LOST">Lost</option>
+                                </select>
+                                {copies.length > 1 ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-soft-danger btn-icon icon-square-btn"
+                                    disabled={copyBusyId === copy.id}
+                                    aria-label={`Delete copy ${copy.barcode}`}
+                                    title="Delete copy"
+                                    onClick={() => void handleDeleteCopy(copy)}
+                                  >
+                                    <Trash2 size={13} aria-hidden="true" />
+                                  </button>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
             </>
           ) : null}
         </div>

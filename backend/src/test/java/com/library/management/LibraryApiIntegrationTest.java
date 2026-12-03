@@ -77,9 +77,25 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     BookCopyRepository copies;
 
-    private BookCopy copyForPatch(BookCopyStatus status) {
+    private BookCopy inventoryCopy(BookCopyStatus status) {
         Book book = bookRepository.save(new Book("Patch fixture", "Library", 2026));
         return copies.save(new BookCopy(book, "PATCH-" + book.getId(), status, "Shelf A", "Hardcover"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({",401", "member@test.local,403", "librarian@test.local,200", "admin@test.local,200"})
+    void onlyStaffCanReadCopyInventory(String email, int expectedStatus) throws Exception {
+        BookCopy copy = inventoryCopy(BookCopyStatus.AVAILABLE);
+        var request = get("/api/books/{id}/copies", copy.getBook().getId());
+        if (email != null) {
+            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor(users.findByEmail(email).orElseThrow()));
+        }
+
+        var result = mvc.perform(request).andExpect(status().is(expectedStatus));
+        if (expectedStatus == 200) {
+            result.andExpect(jsonPath("$[0].barcode").value(copy.getBarcode()))
+                .andExpect(jsonPath("$[0].conditionNotes").value(copy.getConditionNotes()));
+        }
     }
 
     private ResultActions patchCopy(BookCopy copy, String json) throws Exception {
@@ -100,7 +116,7 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
         """)
     void patchChangesOnlySuppliedCopyFields(String json, BookCopyStatus status, String shelf, String notes)
             throws Exception {
-        BookCopy copy = copyForPatch(BookCopyStatus.AVAILABLE);
+        BookCopy copy = inventoryCopy(BookCopyStatus.AVAILABLE);
         patchCopy(copy, json).andExpect(status().isOk());
         BookCopy stored = copies.findById(copy.getId()).orElseThrow();
         assertEquals(status, stored.getStatus());
@@ -113,7 +129,7 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
                 "ON_HOLD,AVAILABLE,409", "AVAILABLE,UNKNOWN,400"})
     void rejectedCopyStatusLeavesMetadataIntact(BookCopyStatus initial, String next, int expected)
             throws Exception {
-        BookCopy copy = copyForPatch(initial);
+        BookCopy copy = inventoryCopy(initial);
         patchCopy(copy, "{\"status\":\"" + next + "\",\"conditionNotes\":\"\"}")
             .andExpect(status().is(expected));
         BookCopy stored = copies.findById(copy.getId()).orElseThrow();

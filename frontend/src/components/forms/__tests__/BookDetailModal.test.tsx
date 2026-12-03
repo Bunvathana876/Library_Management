@@ -2,6 +2,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { booksApi } from '@/api/booksApi';
+import { configureHttpClient } from '@/api/httpClient';
 import { ToastProvider } from '@/context/ToastContext';
 import type { BookCopyResponse } from '@/types/api';
 import { BookDetailModal } from '../BookDetailModal';
@@ -21,7 +22,9 @@ it('sends only the selected status even when copy metadata is displayed', async 
   vi.spyOn(booksApi, 'getBook').mockResolvedValue({
     id: 1, title: 'Test book', author: 'Library', publicationYear: 2026, available: true,
   });
-  vi.spyOn(booksApi, 'listCopies').mockResolvedValue([copy]);
+  configureHttpClient({ getToken: () => 'staff-token', onUnauthorized: vi.fn() });
+  const fetchInventory = vi.fn().mockImplementation(() => Promise.resolve(Response.json([copy])));
+  vi.stubGlobal('fetch', fetchInventory);
   const update = vi.spyOn(booksApi, 'updateCopy').mockResolvedValue({ ...copy, status: 'DAMAGED' });
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -31,6 +34,9 @@ it('sends only the selected status even when copy metadata is displayed', async 
         <BookDetailModal bookId={1} onClose={vi.fn()} onEdit={vi.fn()} onBorrow={vi.fn()} onDelete={vi.fn()} />
       </ToastProvider>,
     ));
+    expect(fetchInventory).toHaveBeenCalledWith('/api/books/1/copies', expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer staff-token' }),
+    }));
     const select = container.querySelector<HTMLSelectElement>('select[aria-label="Condition status for COPY-2"]')!;
     await act(async () => {
       select.value = 'DAMAGED';
@@ -39,6 +45,7 @@ it('sends only the selected status even when copy metadata is displayed', async 
     expect(update).toHaveBeenCalledExactlyOnceWith(1, 2, { status: 'DAMAGED' });
   } finally {
     act(() => root.unmount());
+    configureHttpClient({ getToken: () => null, onUnauthorized: vi.fn() });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }

@@ -175,7 +175,7 @@ library-management/
 ### Prerequisites
 Make sure you have the following installed on your system:
 - **Java 21 JDK** (e.g. Eclipse Temurin 21)
-- **Node.js 20+** and **npm**
+- **Node.js 24 LTS** and **npm**
 - **Docker** and **Docker Compose**
 
 ---
@@ -298,7 +298,7 @@ All protected endpoints require an HTTP header:
 | `GET` | `/api/books` | **Public** | List books with optional `?search=` and `?category=` filters |
 | `GET` | `/api/books/categories` | **Public** | List distinct catalog categories |
 | `GET` | `/api/books/{id}` | **Public** | Get detailed information & copy counts for a specific book |
-| `GET` | `/api/books/{id}/copies` | **Public** | List individual physical copies and barcodes for a title |
+| `GET` | `/api/books/{id}/copies` | **STAFF / ADMIN** | List individual physical copies and barcodes for a title |
 | `POST` | `/api/books/{id}/copies` | **STAFF / ADMIN** | Add a new physical copy (`CPY-xxxx-xx` or custom barcode) |
 | `PATCH` | `/api/books/{id}/copies/{copyId}` | **STAFF / ADMIN** | Update copy shelf location, condition notes, or `AVAILABLE`/`DAMAGED`/`LOST` status |
 | `DELETE` | `/api/books/{id}/copies/{copyId}` | **STAFF / ADMIN** | Remove an unused extra physical copy |
@@ -417,17 +417,11 @@ Use the standalone production Compose file for the HTTPS public catalog and memb
 
 ## 🔄 CI/CD Pipeline
 
-The repository includes a GitHub Actions workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) that triggers automatically on pushes and pull requests to `main`:
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main` or `feature/**` branches.
 
-1. **Backend Tests Job**:
-   - Provisions Ubuntu environment with Java 21 Temurin.
-   - Leverages Docker for real Testcontainers integration tests.
-   - Executes `./mvnw -B verify`.
-
-2. **Frontend Tests Job**:
-   - Provisions Node.js 20 environment.
-   - Installs dependencies using `npm ci`.
-   - Runs TypeScript type checking (`tsc --noEmit`), Vitest suite, and production build (`vite build`).
+- The backend runs `./mvnw -B verify` on Java 21 with PostgreSQL Testcontainers.
+- The member app and public website each run a clean npm install, TypeScript checks, Vitest and a production build on Node.js 24. The public website also runs ESLint and builds against a test HTTPS member origin.
+- Docker Compose validates the development, staging and production manifests.
 
 ---
 

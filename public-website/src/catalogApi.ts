@@ -21,7 +21,9 @@ export function booksPath(search = "", category = "") {
 export function coverUrl(book: Book) {
   if (!book.coverUrl) return null;
   try {
-    const url = new URL(book.coverUrl);
+    const url = book.coverUrl.startsWith("/") && !book.coverUrl.startsWith("//")
+      ? new URL(book.coverUrl, window.location.origin)
+      : new URL(book.coverUrl);
     return ["https:", "http:"].includes(url.protocol) ? url.href : null;
   } catch {
     return null;

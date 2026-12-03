@@ -6,7 +6,10 @@ import com.library.management.dto.LoginRequest;
 import com.library.management.dto.LoginResponse;
 import com.library.management.service.AccountService;
 import com.library.management.service.JwtService;
+import com.library.management.service.LoginLimits;
+import com.library.management.util.PasswordBytes;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -29,32 +32,40 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final AccountService accountService;
+    private final LoginLimits limits;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             JwtService jwtService,
-            AccountService accountService
+            AccountService accountService,
+            LoginLimits limits
     ) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.accountService = accountService;
+        this.limits = limits;
     }
 
     @PostMapping("/login")
     public LoginResponse login(
-            @Valid @RequestBody LoginRequest request
+            @Valid @RequestBody LoginRequest request, HttpServletRequest http
     ) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        var attempt = limits.reserve(http.getRemoteAddr(), email);
         try {
+            if (!PasswordBytes.withinBcryptLimit(request.password())) {
+                throw new BadCredentialsException("Invalid credentials");
+            }
             Authentication authentication =
                 authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
-                        request.email().trim()
-                            .toLowerCase(Locale.ROOT),
+                        email,
                         request.password()
                     )
                 );
 
             String token = jwtService.createToken(authentication);
+            limits.succeeded(attempt);
 
             return new LoginResponse(
                 token,
