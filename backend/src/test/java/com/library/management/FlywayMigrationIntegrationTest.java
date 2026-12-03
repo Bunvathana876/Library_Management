@@ -24,7 +24,7 @@ class FlywayMigrationIntegrationTest {
     }
     @Test void freshInstallValidatesChecksumsAndIsRestartSafe() {
         var ds=database(); var flyway=migrate(ds,"latest");
-        flyway.validate(); assertEquals(12,flyway.info().applied().length);
+        flyway.validate(); assertEquals(13,flyway.info().applied().length);
         assertEquals(0,flyway.migrate().migrationsExecuted);
     }
     @Test void populatedV6UpgradePreservesIdentityNotificationsLoansAndFines() {

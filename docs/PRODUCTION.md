@@ -19,9 +19,13 @@ Create a private env file outside Git (mode 0600). Use the production section of
 | LIBRARY_EMAIL_FROM | Provider-verified sender address. |
 | SPRING_MAIL_HOST, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD | Provider's authenticated STARTTLS submission settings. |
 | SPRING_MAIL_PORT | Provider port, default 587. |
+| LIBRARY_LOGIN_ACCOUNT_LIMIT, LIBRARY_LOGIN_IP_LIMIT | Optional failed-login budgets per normalized email and per client address. Defaults are 5 and 30. Use positive integers. |
+| LIBRARY_LOGIN_WINDOW_SECONDS | Optional fixed window, 1–3600 seconds. Default 300. |
 | HTTPS_PORT, HTTPS_BIND_ADDRESS | Default 443 on all interfaces. For isolated tests set a free high port and 127.0.0.1. |
 
 The production manifest sets the Spring profile and builds the member URL into the public site from MEMBER_HOST and HTTPS_PORT. Rebuild for a hostname or port change. The API uses this same URL for verification email. A fresh database has no development accounts. Existing verified accounts retain their roles after a database restore. Use the first-administrator procedure below after startup.
+
+Login returns 401 for invalid credentials and 429 when either budget is exhausted. An in-flight check reserves one place in each budget; successful authentication releases those places. A blocked retry leaves the expiry unchanged. All API replicas must use the same database, JWT signing key and limit settings. Flyway V13 creates the counter table automatically. Counters use two pools of 65,536 keyed buckets. Identifiers sharing a bucket can temporarily share a limit. Size the IP budget for users behind a shared library network. The API uses the request address supplied by the trusted HTTPS listener; keep the API port private.
 
 ## First start and release checks
 
@@ -38,6 +42,8 @@ prod exec api curl -fsS http://localhost:8080/actuator/health/readiness
 ```
 
 Flyway runs on API startup. Only the frontend HTTPS listener publishes a port. Database, API and public-site HTTP are private to Compose. Verify both hostnames with a normal TLS-validating browser. Browse Discover, open a book, follow its member link, sign in with a designated reader, confirm checkout and check My Bookshelf. A checkout changes inventory. Use a designated copy and arrange its return. Verify SMTP delivery separately with an approved recipient.
+
+Before enabling public access to an upgraded database, have library staff reconcile historical account-to-member links against independent membership records and resolve disputed links. The registration migration preserves existing links. It cannot establish who originally controlled an email address. See the [registration release report](P0_STEP_01_REGISTRATION_SECURITY_REPORT.md).
 
 ## First administrator and account recovery
 

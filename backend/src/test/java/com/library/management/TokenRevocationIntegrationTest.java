@@ -7,6 +7,7 @@ import com.library.management.dto.ChangePasswordRequest;
 import com.library.management.dto.LoginRequest;
 import com.library.management.dto.UpdateMemberRequest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import tools.jackson.databind.ObjectMapper;
 import com.library.management.controller.AuthController;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -35,6 +36,8 @@ class TokenRevocationIntegrationTest extends PostgresIntegrationTest {
     @Autowired MemberService members;
     @Autowired ObjectMapper json;
     @Autowired AuthController login;
+    @Autowired LoginLimits limits;
+    private final MockHttpServletRequest http = new MockHttpServletRequest();
     @Autowired AuthenticationManager authenticationManager;
 
     private AppUser user(String prefix) {
@@ -76,7 +79,7 @@ class TokenRevocationIntegrationTest extends PostgresIntegrationTest {
         String hash = encoder.encode("OriginalPassword123!");
         AppUser original = users.save(new AppUser(email, hash, UserRole.MEMBER));
         Member profile = members.ensureMemberForEmail(email, "Original reader");
-        String token = login.login(new LoginRequest(email, "OriginalPassword123!")).accessToken();
+        String token = login.login(new LoginRequest(email, "OriginalPassword123!"), http).accessToken();
         members.updateMember(profile.getId(),
             new UpdateMemberRequest("Original reader", "renamed@revocation.test", null, null));
 
@@ -119,11 +122,11 @@ class TokenRevocationIntegrationTest extends PostgresIntegrationTest {
                 throw new AssertionError(ex);
             }
             return snapshot;
-        }, jwtService, accounts);
+        }, jwtService, accounts, limits);
 
         try (var executor = Executors.newSingleThreadExecutor()) {
             var pending = executor.submit(() -> overlappingLogin.login(
-                new LoginRequest(user.getEmail(), "OriginalPassword123!")));
+                new LoginRequest(user.getEmail(), "OriginalPassword123!"), http));
             try {
                 assertTrue(verified.await(10, TimeUnit.SECONDS));
                 accounts.resetPassword(user.getId(), "ResetPassword123!");
@@ -132,6 +135,6 @@ class TokenRevocationIntegrationTest extends PostgresIntegrationTest {
             }
             rejected(pending.get(10, TimeUnit.SECONDS).accessToken());
         }
-        accepted(login.login(new LoginRequest(user.getEmail(), "ResetPassword123!")).accessToken());
+        accepted(login.login(new LoginRequest(user.getEmail(), "ResetPassword123!"), http).accessToken());
     }
 }
