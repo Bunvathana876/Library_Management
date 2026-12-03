@@ -190,6 +190,37 @@ class SecurityIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void oversizedPasswordsReturnValidationErrorsAcrossPasswordEndpoints() throws Exception {
+        String adminToken = loginAndGetToken(TEST_ADMIN_EMAIL);
+        String oversized = "a".repeat(70) + "ក";
+
+        for (String path : java.util.List.of(
+                "/api/admin/users", "/api/auth/change-password", "/api/auth/verify")) {
+            String body = switch (path) {
+                case "/api/admin/users" -> objectMapper.writeValueAsString(java.util.Map.of(
+                    "email", "oversized@example.test", "password", oversized, "role", "LIBRARIAN"));
+                case "/api/auth/change-password" -> objectMapper.writeValueAsString(java.util.Map.of(
+                    "currentPassword", TEST_PASSWORD, "newPassword", oversized));
+                default -> objectMapper.writeValueAsString(java.util.Map.of(
+                    "token", "x".repeat(43), "fullName", "Reader", "password", oversized));
+            };
+            HttpResponse<String> response = send("POST", path, body, adminToken);
+            assertEquals(400, response.statusCode(), path);
+            assertTrue(response.body().contains("72 UTF-8 bytes"), path);
+        }
+
+        HttpResponse<String> reset = send("POST", "/api/admin/users/1/reset-password",
+            objectMapper.writeValueAsString(java.util.Map.of("newPassword", oversized)), adminToken);
+        assertEquals(400, reset.statusCode());
+        assertTrue(reset.body().contains("72 UTF-8 bytes"));
+
+        HttpResponse<String> login = send("POST", "/api/auth/login",
+            objectMapper.writeValueAsString(java.util.Map.of("email", TEST_ADMIN_EMAIL, "password", oversized)), null);
+        assertEquals(401, login.statusCode());
+        assertEquals("Invalid email or password", objectMapper.readTree(login.body()).get("detail").asString());
+    }
+
+    @Test
     void adminUserCreationAndErrorResponsesPreserveHttpStatus() throws Exception {
         String adminToken = loginAndGetToken(TEST_ADMIN_EMAIL);
         String librarianToken = loginAndGetToken(TEST_LIBRARIAN_EMAIL);

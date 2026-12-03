@@ -11,9 +11,7 @@ public record CreateAccountRequest(
     @Email
     String email,
 
-    @NotBlank
-    @Size(min = 12, max = 72)
-    @WithinBcryptLimit
+    @ValidNewPassword
     String password,
 
     @NotNull

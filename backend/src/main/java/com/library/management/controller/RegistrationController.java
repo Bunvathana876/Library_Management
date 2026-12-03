@@ -1,6 +1,7 @@
 package com.library.management.controller;
 
 import com.library.management.dto.RegisterRequest;
+import com.library.management.dto.ValidNewPassword;
 import com.library.management.service.RegistrationLimits;
 import com.library.management.service.RegistrationService;
 
@@ -21,7 +22,7 @@ public class RegistrationController {
     public record VerifyRequest(
             @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String token,
             @NotBlank @Size(max = 120) String fullName,
-            @NotBlank @Size(min = 12, max = 72) @com.library.management.dto.WithinBcryptLimit String password) {}
+            @ValidNewPassword String password) {}
 
     public record Approval(@NotNull @AssertTrue Boolean identityChecked) {}
 

@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
-import com.library.management.util.PasswordBytes;
+import com.library.management.util.PasswordPolicy;
 import java.security.*;
 import java.util.*;
 
@@ -82,9 +82,9 @@ ON CONFLICT(email) DO UPDATE SET token_hash=excluded.token_hash, expires_at=excl
 
     @Transactional
     public String verify(String token, String name, String password) {
-        if (!PasswordBytes.withinBcryptLimit(password))
+        if (!PasswordPolicy.validNewPassword(password))
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Use a password of at most 72 UTF-8 bytes");
+                    HttpStatus.BAD_REQUEST, PasswordPolicy.MESSAGE);
         String hash = digest(token);
         String email =
                 db

@@ -25,6 +25,7 @@ import type { AccountResponse, ScheduledJobRunResponse } from '@/types/api';
 import { ApiError, formatApiErrorMessage } from '@/utils/errors';
 import { installFormValidationAria } from '@/utils/formValidation';
 import { evaluatePasswordStrength } from '@/utils/formatting';
+import { isValidNewPassword, passwordByteLength } from '@/utils/passwordPolicy';
 
 function generateStrongPassword(length = 16): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*';
@@ -117,7 +118,7 @@ export function AdminUsersPage() {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (!form.checkValidity() || new TextEncoder().encode(password).length > 72) {
+    if (!form.checkValidity() || !isValidNewPassword(password)) {
       const collected: SummaryErrorItem[] = [];
       const emailEl = form.elements.namedItem('email') as HTMLInputElement | null;
       const passEl = form.elements.namedItem('password') as HTMLInputElement | null;
@@ -128,7 +129,7 @@ export function AdminUsersPage() {
           message: 'Enter a valid email address.',
         });
       }
-      if (passEl && (!passEl.validity.valid || new TextEncoder().encode(password).length > 72)) {
+      if (passEl && (!passEl.validity.valid || !isValidNewPassword(password))) {
         collected.push({
           fieldId: 'admin-user-password',
           label: 'Initial password',
@@ -231,7 +232,7 @@ export function AdminUsersPage() {
 
   const handleResetPasswordSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!resetTarget || resetPasswordVal.length < 12 || new TextEncoder().encode(resetPasswordVal).length > 72) return;
+    if (!resetTarget || !isValidNewPassword(resetPasswordVal)) return;
     setResetBusy(true);
     try {
       await adminApi.resetPassword(resetTarget.id, resetPasswordVal);
@@ -508,7 +509,7 @@ export function AdminUsersPage() {
                 </button>
               </div>
               <ul id="admin-user-password-rules" className="rules-list">
-                <li>At least 12 characters and at most 72 UTF-8 bytes ({new TextEncoder().encode(password).length}/72 bytes)</li>
+                <li>At least 12 characters and at most 72 UTF-8 bytes ({passwordByteLength(password)}/72 bytes)</li>
               </ul>
               <div className="input-with-action">
                 <input
@@ -547,7 +548,7 @@ export function AdminUsersPage() {
                 </div>
                 <div className="strength-caption">
                   <span>Password strength: <strong>{strength.label}</strong></span>
-                  <span className="mono">{new TextEncoder().encode(password).length}/72 bytes</span>
+                  <span className="mono">{passwordByteLength(password)}/72 bytes</span>
                 </div>
               </div>
               <div
@@ -765,7 +766,7 @@ export function AdminUsersPage() {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={resetBusy || resetPasswordVal.length < 12 || new TextEncoder().encode(resetPasswordVal).length > 72}
+              disabled={resetBusy || !isValidNewPassword(resetPasswordVal)}
             >
               {resetBusy ? 'Resetting…' : 'Set New Password'}
             </button>

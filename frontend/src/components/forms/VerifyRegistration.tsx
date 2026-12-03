@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { authApi } from '@/api/authApi';
 import { ApiError, formatApiErrorMessage } from '@/utils/errors';
+import { isValidNewPassword, PASSWORD_RULE } from '@/utils/passwordPolicy';
 
 export function VerifyRegistration({ token }: { token: string }) {
   const valid = /^[A-Za-z0-9_-]{43}$/.test(token);
@@ -11,13 +12,18 @@ export function VerifyRegistration({ token }: { token: string }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const password = String(data.get('password'));
+    if (!isValidNewPassword(password)) {
+      setError(`Password: ${PASSWORD_RULE}`);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       const { status } = await authApi.verify(
         token,
         String(data.get('fullName')),
-        String(data.get('password')),
+        password,
       );
       setMessage(
         status === 'STAFF_APPROVAL'
@@ -71,7 +77,7 @@ export function VerifyRegistration({ token }: { token: string }) {
               required
             />
           </label>
-          <span>Use at least 12 characters.</span>
+          <span>{PASSWORD_RULE}</span>
           {error && <p role="alert">{error}</p>}
           <button className="btn btn-primary" disabled={busy}>
             Verify email

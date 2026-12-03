@@ -3,7 +3,7 @@ package com.library.management;
 import com.library.management.controller.RegistrationController;
 import com.library.management.dto.*;
 import com.library.management.model.UserRole;
-import com.library.management.util.PasswordBytes;
+import com.library.management.util.PasswordPolicy;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +20,8 @@ class PasswordBoundaryTest {
             for (int length : List.of(71, 72, 73)) {
                 String password = "a".repeat(length - prefix.getBytes(StandardCharsets.UTF_8).length) + prefix;
                 assertEquals(length, password.getBytes(StandardCharsets.UTF_8).length);
-                assertEquals(length <= 72, PasswordBytes.withinBcryptLimit(password));
+                assertEquals(length <= 72, PasswordPolicy.withinBcryptLimit(password));
+                assertEquals(length <= 72, PasswordPolicy.validNewPassword(password));
                 if (length <= 72) {
                     assertTrue(encoder.matches(password, encoder.encode(password)));
                 }
@@ -35,5 +36,16 @@ class PasswordBoundaryTest {
                 }
             }
         }
+    }
+
+    @Test
+    void rejectsMissingShortAndBlankNewPasswordsButDoesNotApplyNewPolicyToLogin() {
+        var validator = Validation.buildDefaultValidatorFactory().getValidator();
+        for (String password : List.of("", "a".repeat(11), " ".repeat(12))) {
+            assertFalse(PasswordPolicy.validNewPassword(password));
+            assertFalse(validator.validate(new ResetPasswordRequest(password)).isEmpty());
+        }
+        assertFalse(PasswordPolicy.validNewPassword(null));
+        assertTrue(validator.validate(new LoginRequest("person@example.test", "legacy-pass")).isEmpty());
     }
 }

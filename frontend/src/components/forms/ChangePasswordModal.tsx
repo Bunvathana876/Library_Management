@@ -7,6 +7,7 @@ import { useToast } from '@/context/ToastContext';
 import { formatApiErrorMessage } from '@/utils/errors';
 import { installFormValidationAria } from '@/utils/formValidation';
 import { evaluatePasswordStrength } from '@/utils/formatting';
+import { isValidNewPassword, passwordByteLength } from '@/utils/passwordPolicy';
 
 interface ChangePasswordModalProps {
   open: boolean;
@@ -41,12 +42,12 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
   }, [open]);
 
   const strength = evaluatePasswordStrength(newPassword);
-  const passwordBytes = new TextEncoder().encode(newPassword).length;
+  const passwordBytes = passwordByteLength(newPassword);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
-    if (!form.checkValidity() || passwordBytes > 72) {
+    if (!form.checkValidity() || !isValidNewPassword(newPassword)) {
       const collected: SummaryErrorItem[] = [];
       if (!currentPassword) {
         collected.push({
@@ -55,7 +56,7 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
           message: 'Enter your current password.',
         });
       }
-      if (newPassword.length < 12 || passwordBytes > 72) {
+      if (!isValidNewPassword(newPassword)) {
         collected.push({
           fieldId: 'change-new-password',
           label: 'New password',
