@@ -7,7 +7,7 @@ import com.library.management.dto.LoginResponse;
 import com.library.management.service.AccountService;
 import com.library.management.service.JwtService;
 import com.library.management.service.LoginLimits;
-import com.library.management.util.PasswordBytes;
+import com.library.management.util.PasswordPolicy;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -53,7 +53,7 @@ public class AuthController {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         var attempt = limits.reserve(http.getRemoteAddr(), email);
         try {
-            if (!PasswordBytes.withinBcryptLimit(request.password())) {
+            if (!PasswordPolicy.withinBcryptLimit(request.password())) {
                 throw new BadCredentialsException("Invalid credentials");
             }
             Authentication authentication =

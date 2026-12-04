@@ -2,7 +2,7 @@
 package com.library.management.config;
 
 import com.library.management.model.AppUser;
-import com.library.management.util.PasswordBytes;
+import com.library.management.util.PasswordPolicy;
 import com.library.management.model.UserRole;
 import com.library.management.repository.AppUserRepository;
 
@@ -32,9 +32,9 @@ public class LocalAdminBootstrap {
                 return;
             }
 
-            if (email.isBlank() || password.length() < 12 || !PasswordBytes.withinBcryptLimit(password)) {
+            if (email.isBlank() || !PasswordPolicy.validNewPassword(password)) {
                 throw new IllegalStateException(
-                    "Set a local admin email and a password of at least 12 characters and at most 72 UTF-8 bytes"
+                    "Set a local admin email. " + PasswordPolicy.MESSAGE
                 );
             }
 

@@ -1,6 +1,6 @@
 package com.library.management.service;
 
-import com.library.management.util.PasswordBytes;
+import com.library.management.util.PasswordPolicy;
 import com.library.management.dto.AccountResponse;
 import com.library.management.dto.ChangePasswordRequest;
 import com.library.management.dto.CreateAccountRequest;
@@ -51,7 +51,7 @@ public class AccountService {
             throw new BusinessRuleException("An account with this email already exists");
         }
 
-        requireBcryptLimit(request.password());
+        requireNewPassword(request.password());
         AppUser user = new AppUser(
             email,
             encoder.encode(request.password()),
@@ -73,11 +73,12 @@ public class AccountService {
         AppUser user = users.findByEmail(email)
             .orElseThrow(() -> new ResourceNotFoundException("Account not found for " + email));
 
-        if (!encoder.matches(request.currentPassword(), user.getPasswordHash())) {
+        if (!PasswordPolicy.withinBcryptLimit(request.currentPassword())
+                || !encoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
         }
 
-        requireBcryptLimit(request.newPassword());
+        requireNewPassword(request.newPassword());
         user.setPasswordHash(encoder.encode(request.newPassword()));
         users.save(user);
     }
@@ -129,14 +130,14 @@ public class AccountService {
     public void resetPassword(Long id, String newPassword) {
         AppUser user = users.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Account", id));
-        requireBcryptLimit(newPassword);
+        requireNewPassword(newPassword);
         user.setPasswordHash(encoder.encode(newPassword));
         users.save(user);
     }
 
-    private static void requireBcryptLimit(String password) {
-        if (!PasswordBytes.withinBcryptLimit(password)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at most 72 UTF-8 bytes");
+    private static void requireNewPassword(String password) {
+        if (!PasswordPolicy.validNewPassword(password)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, PasswordPolicy.MESSAGE);
         }
     }
 

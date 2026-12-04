@@ -49,6 +49,6 @@ npm run lint
 npm run build
 ```
 
-Serve the generated `dist/` with SPA history fallback for visitor page URLs. Keep `/api/` outside the SPA fallback. The local Docker configuration sends a noindex header. A production launch needs the intended hostname, indexing policy, HTTPS origin, member destination and explicit deployment approval.
+Serve the generated `dist/` with SPA history fallback for visitor page URLs. Keep `/api/` outside the SPA fallback. Development and staging builds exclude indexing; production builds allow indexing of the visitor site. The member application remains excluded. A production launch still needs the intended hostname, HTTPS origin, member destination and explicit deployment approval.
 
 See the [design system](design-system/MASTER.md), [image credits](public/images/CREDITS.md) and [implementation report](../docs/PUBLIC_WEBSITE_FINAL_REPORT.md).

@@ -56,3 +56,14 @@ it('rejects malformed links before collecting credentials', async () => {
   expect(host.querySelector('[role=alert]')?.textContent).toContain('invalid');
   expect(host.querySelector('input')).toBeNull();
 });
+it('rejects an oversized Unicode password before verification', async () => {
+  const verify = vi.spyOn(authApi, 'verify').mockResolvedValue({ status: 'ACTIVE' });
+  await act(async () => root.render(<VerifyRegistration token={token} />));
+  host.querySelector<HTMLInputElement>('[name=fullName]')!.value = 'Reader';
+  host.querySelector<HTMLInputElement>('[name=password]')!.value = 'a'.repeat(70) + 'ក';
+  await act(async () =>
+    host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+  );
+  expect(verify).not.toHaveBeenCalled();
+  expect(host.querySelector('[role=alert]')?.textContent).toContain('72 UTF-8 bytes');
+});

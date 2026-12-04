@@ -9,6 +9,8 @@ ARG MEMBER_BUILD_MODE=production
 RUN npm run build -- --mode "$MEMBER_BUILD_MODE"
 
 FROM nginx:alpine
+ARG MEMBER_BUILD_MODE=production
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN if [ "$MEMBER_BUILD_MODE" = production ]; then sed -i '/add_header X-Robots-Tag /d' /etc/nginx/conf.d/default.conf; fi
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
