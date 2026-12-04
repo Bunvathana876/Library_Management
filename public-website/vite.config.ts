@@ -12,7 +12,14 @@ export default defineConfig(({ command, mode }) => {
     memberAppUrl(loadEnv(mode, process.cwd(), "VITE_").VITE_MEMBER_APP_URL, true);
   }
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: "production-indexing",
+        transformIndexHtml: (html: string) =>
+          mode === "production" ? html.replace('content="noindex,nofollow"', 'content="index,follow"') : html,
+      },
+    ],
     server: { port: 3200, proxy },
     preview: { proxy },
   };

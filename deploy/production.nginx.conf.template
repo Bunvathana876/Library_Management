@@ -10,6 +10,11 @@ map $http_origin $browser_origin {
     default $http_origin;
 }
 
+map $host $robots_header {
+    default "noindex, nofollow";
+    ${PUBLIC_HOST} "";
+}
+
 resolver 127.0.0.11 valid=10s ipv6=off;
 ssl_certificate /etc/athenaeum/tls/fullchain.pem;
 ssl_certificate_key /etc/athenaeum/tls/privkey.pem;
@@ -18,6 +23,7 @@ server_tokens off;
 add_header X-Content-Type-Options nosniff always;
 add_header X-Frame-Options DENY always;
 add_header Referrer-Policy strict-origin-when-cross-origin always;
+add_header X-Robots-Tag $robots_header always;
 
 # Reconstruct forwarding metadata at the only published listener. Client-supplied
 # forwarding headers never reach Spring. Preserve bearer authentication and JSON bodies.
