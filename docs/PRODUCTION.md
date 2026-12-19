@@ -4,7 +4,7 @@ Use Docker Engine with Compose v2 on one host. Run the standalone `compose.produ
 
 ## Host configuration
 
-Point two distinct DNS hostnames at the host. Allow inbound TCP 443. The member frontend's Nginx terminates TLS and serves both sites. Member requests use the member origin's API. The public origin proxies to the public site's Nginx, which exposes only read-only catalog endpoints. Foreign browser origins are rejected. Spring receives forwarding information reconstructed at the HTTPS listener. Deploy this listener directly at the network boundary for accurate client-IP rate limiting.
+Point two distinct DNS hostnames at the host. Allow inbound TCP 80 (for automatic HTTPS redirect) and 443. The member frontend's Nginx terminates TLS and serves both sites. Member requests use the member origin's API. The public origin proxies to the public site's Nginx, which exposes only read-only catalog endpoints. Foreign browser origins are rejected. Spring receives forwarding information reconstructed at the HTTPS listener. Deploy this listener directly at the network boundary for accurate client-IP rate limiting.
 
 Provision a renewable certificate covering **both** hostnames. Place the certificate chain and private key in a dedicated directory as `fullchain.pem` and `privkey.pem`. Mount the actual files or ensure symlink targets are inside the mounted directory. Limit private-key access to the deployment administrator and Nginx. After renewal, run `prod exec frontend nginx -t && prod exec frontend nginx -s reload`.
 
@@ -21,7 +21,7 @@ Create a private env file outside Git (mode 0600). Use the production section of
 | SPRING_MAIL_PORT | Provider port, default 587. |
 | LIBRARY_LOGIN_ACCOUNT_LIMIT, LIBRARY_LOGIN_IP_LIMIT | Optional failed-login budgets per normalized email and per client address. Defaults are 5 and 30. Use positive integers. |
 | LIBRARY_LOGIN_WINDOW_SECONDS | Optional fixed window, 1–3600 seconds. Default 300. |
-| HTTPS_PORT, HTTPS_BIND_ADDRESS | Default 443 on all interfaces. For isolated tests set a free high port and 127.0.0.1. |
+| HTTP_PORT, HTTPS_PORT, HTTPS_BIND_ADDRESS | Default 80 and 443 on all interfaces. For isolated tests set free high ports and 127.0.0.1. |
 
 The production manifest sets the Spring profile and builds the member URL into the public site from MEMBER_HOST and HTTPS_PORT. Rebuild for a hostname or port change. The API uses this same URL for verification email. A fresh database has no development accounts. Existing verified accounts retain their roles after a database restore. Use the first-administrator procedure below after startup.
 

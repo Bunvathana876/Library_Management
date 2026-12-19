@@ -3,6 +3,7 @@ import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { authApi } from '@/api/authApi';
 import { ErrorSummary, type SummaryErrorItem } from '@/components/ui/ErrorSummary';
 import { ModalDialog } from '@/components/ui/ModalDialog';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { formatApiErrorMessage } from '@/utils/errors';
 import { installFormValidationAria } from '@/utils/formValidation';
@@ -16,6 +17,7 @@ interface ChangePasswordModalProps {
 }
 
 export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModalProps) {
+  const { logout, openSignInModal } = useAuth();
   const { notify } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -72,11 +74,17 @@ export function ChangePasswordModal({ open, email, onClose }: ChangePasswordModa
     setErrorMsg(null);
     try {
       await authApi.changePassword({ currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setShowCurrent(false);
+      setShowNew(false);
+      logout();
       onClose();
+      openSignInModal();
       notify({
         variant: 'success',
         title: 'Password updated',
-        message: 'Your account password has been changed.',
+        message: 'Please sign in with your new password.',
       });
     } catch (err) {
       setErrorMsg(formatApiErrorMessage(err));
