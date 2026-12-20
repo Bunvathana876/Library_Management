@@ -1,26 +1,38 @@
+import 'temporal-polyfill/global';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { booksApi } from '@/api/booksApi';
+import type { WantToRead } from '@/hooks/useWantToRead';
 import { MyBookshelfPage } from '@/pages/MyBookshelfPage';
-import type { MemberBookshelfResponse } from '@/types/api';
+import type { Book, MemberBookshelfResponse } from '@/types/api';
+
+const authState = {
+  isAuthenticated: true,
+  openSignInModal: vi.fn(),
+};
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
-    user: { email: 'alice@library.local', roles: ['MEMBER'] },
-    isAuthenticated: true,
+    user: authState.isAuthenticated ? { email: 'alice@library.local', roles: ['MEMBER'] as const } : null,
+    isAuthenticated: authState.isAuthenticated,
     isRestoring: false,
+    sessionUnavailable: false,
+    retrySession: vi.fn(),
     isStaff: false,
     isAdmin: false,
-    isMember: true,
-    remainingSeconds: 1800,
+    isMember: authState.isAuthenticated,
     signInModalOpen: false,
-    openSignInModal: vi.fn(),
+    signInMode: 'login' as const,
+    openSignInModal: authState.openSignInModal,
+    openRegisterModal: vi.fn(),
     closeSignInModal: vi.fn(),
     login: vi.fn(),
-    register: vi.fn(),
     logout: vi.fn(),
   }),
 }));
+
+vi.mock('@/components/ui/QrCodeCanvas', () => ({ QrCodeCanvas: () => null }));
 
 describe('MyBookshelfPage', () => {
   let container: HTMLDivElement;
@@ -28,12 +40,11 @@ describe('MyBookshelfPage', () => {
 
   beforeAll(() => {
     (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-    if (typeof Temporal === 'undefined') {
-      return import('temporal-polyfill/global');
-    }
   });
 
   beforeEach(() => {
+    authState.isAuthenticated = true;
+    authState.openSignInModal.mockClear();
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -254,5 +265,203 @@ describe('MyBookshelfPage', () => {
     });
     expect(container.textContent).toContain('Fine Ledger');
     expect(container.textContent).toContain('Effective Java');
+  });
+
+  it('renders Want to Read saved books, triggers borrow, hold, remove, and retry actions', async () => {
+    const availableBook: Book = {
+      id: 11,
+      title: 'Clean Code',
+      author: 'Robert C. Martin',
+      publicationYear: 2008,
+      available: true,
+    };
+    const unavailableBook: Book = {
+      id: 12,
+      title: 'DDIA',
+      author: 'Martin Kleppmann',
+      publicationYear: 2017,
+      available: false,
+    };
+    const shelf: MemberBookshelfResponse = {
+      memberId: 7,
+      fullName: 'Alice Reader',
+      email: 'alice@library.local',
+      activeLoans: [],
+      returnHistory: [],
+      activeHolds: [],
+      pastHolds: [],
+    };
+    const toggle = vi.fn().mockResolvedValue(undefined);
+    const retryWant = vi.fn();
+    const onBorrowBook = vi.fn();
+    const onPlaceHold = vi.fn().mockResolvedValue(undefined);
+
+    const wantToRead: WantToRead = {
+      books: [availableBook, unavailableBook],
+      ready: true,
+      busy: new Set<number>(),
+      error: '',
+      toggle,
+      retry: retryWant,
+    };
+
+    await act(async () => {
+      root.render(
+        <MyBookshelfPage
+          bookshelf={shelf}
+          loading={false}
+          errorMsg={null}
+          onRetry={vi.fn()}
+          onRenewLoan={vi.fn()}
+          onCancelHold={vi.fn()}
+          onInspectBook={vi.fn()}
+          wantToRead={wantToRead}
+          catalog={[availableBook, unavailableBook]}
+          onBorrowBook={onBorrowBook}
+          onPlaceHold={onPlaceHold}
+          onBrowseCatalog={vi.fn()}
+        />,
+      );
+    });
+
+    const savedTab = Array.from(container.querySelectorAll('[role="tab"]')).find((t) =>
+      t.textContent?.includes('Want to Read'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      savedTab.click();
+    });
+
+    expect(container.textContent).toContain('Clean Code');
+    expect(container.textContent).toContain('DDIA');
+
+    const borrowBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Borrow',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      borrowBtn.click();
+    });
+    expect(onBorrowBook).toHaveBeenCalledWith(availableBook);
+
+    const holdBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Place Hold',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      holdBtn.click();
+    });
+    expect(onPlaceHold).toHaveBeenCalledWith(unavailableBook);
+
+    const removeBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Remove Clean Code from Want to Read"]',
+    )!;
+    await act(async () => {
+      removeBtn.click();
+    });
+    expect(toggle).toHaveBeenCalledWith(availableBook);
+
+    // Re-render with Want to Read error state and test Retry
+    await act(async () => {
+      root.render(
+        <MyBookshelfPage
+          bookshelf={shelf}
+          loading={false}
+          errorMsg={null}
+          onRetry={vi.fn()}
+          onRenewLoan={vi.fn()}
+          onCancelHold={vi.fn()}
+          onInspectBook={vi.fn()}
+          wantToRead={{ ...wantToRead, books: [], ready: false, error: 'Failed to load saved books' }}
+          onBrowseCatalog={vi.fn()}
+        />,
+      );
+    });
+
+    const retryBtn = Array.from(container.querySelectorAll('[role="alert"] button')).find(
+      (b) => b.textContent?.trim() === 'Retry',
+    ) as HTMLButtonElement;
+    await act(async () => {
+      retryBtn.click();
+    });
+    expect(retryWant).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads and displays reader suggestions in the Suggestions tab', async () => {
+    const mySuggestionsSpy = vi.spyOn(booksApi, 'mySuggestions').mockResolvedValue([
+      { id: 1, title: 'The Pragmatic Programmer', author: 'Andy Hunt', status: 'PENDING', bookId: null },
+      { id: 2, title: 'Domain-Driven Design', author: 'Eric Evans', status: 'ADDED', bookId: 44 },
+    ]);
+    const shelf: MemberBookshelfResponse = {
+      memberId: 7,
+      fullName: 'Alice Reader',
+      email: 'alice@library.local',
+      activeLoans: [],
+      returnHistory: [],
+      activeHolds: [],
+      pastHolds: [],
+    };
+    const wantToRead: WantToRead = {
+      books: [],
+      ready: true,
+      busy: new Set<number>(),
+      error: '',
+      toggle: vi.fn(),
+      retry: vi.fn(),
+    };
+
+    await act(async () => {
+      root.render(
+        <MyBookshelfPage
+          bookshelf={shelf}
+          loading={false}
+          errorMsg={null}
+          onRetry={vi.fn()}
+          onRenewLoan={vi.fn()}
+          onCancelHold={vi.fn()}
+          onInspectBook={vi.fn()}
+          wantToRead={wantToRead}
+          onBrowseCatalog={vi.fn()}
+        />,
+      );
+    });
+
+    const suggestionsTab = Array.from(container.querySelectorAll('[role="tab"]')).find((t) =>
+      t.textContent?.includes('My book suggestions'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      suggestionsTab.click();
+    });
+
+    expect(mySuggestionsSpy).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('The Pragmatic Programmer');
+    expect(container.textContent).toContain('Pending');
+    expect(container.textContent).toContain('Added to catalog');
+    expect(container.querySelector('a[href="#books/44"]')?.textContent).toBe('Domain-Driven Design');
+  });
+
+  it('prompts unauthenticated visitors to sign in before viewing My Bookshelf', async () => {
+    authState.isAuthenticated = false;
+
+    await act(async () => {
+      root.render(
+        <MyBookshelfPage
+          bookshelf={null}
+          loading={false}
+          errorMsg={null}
+          onRetry={vi.fn()}
+          onRenewLoan={vi.fn()}
+          onCancelHold={vi.fn()}
+          onInspectBook={vi.fn()}
+          onBrowseCatalog={vi.fn()}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain('Sign in to view My Bookshelf');
+    const signInBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Sign In'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      signInBtn.click();
+    });
+    expect(authState.openSignInModal).toHaveBeenCalledTimes(1);
   });
 });
