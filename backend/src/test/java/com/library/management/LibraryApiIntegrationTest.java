@@ -478,4 +478,71 @@ class LibraryApiIntegrationTest extends PostgresIntegrationTest {
             .andExpect(jsonPath("$.fineStatus").value("PAID"))
             .andExpect(jsonPath("$.fineNote").value("Settled at desk"));
     }
+
+    @Test
+    void librarianCanWaiveUnpaidFineAndCannotResettleSettledFine() throws Exception {
+        String librarianToken = tokenFor(users.findByEmail("librarian@test.local").orElseThrow());
+        String memberToken = tokenFor(users.findByEmail("member@test.local").orElseThrow());
+
+        Book book = bookRepository.save(new Book("Fine Waiver Handbook", "QA Author", 2025));
+        copies.save(new BookCopy(book, "WAIVE-" + book.getId(), BookCopyStatus.AVAILABLE, "Shelf W", "Paperback"));
+        Member patron = memberRepository.save(new Member("Waiver Patron", "waive." + book.getId() + "@test.local"));
+
+        MvcResult loanRes = mvc.perform(post("/api/loans")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + librarianToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"bookId\":" + book.getId() + ",\"memberId\":" + patron.getId() + "}"))
+            .andExpect(status().isCreated())
+            .andReturn();
+        long loanId = objectMapper.readTree(loanRes.getResponse().getContentAsString()).get("id").asLong();
+
+        Loan original = loanRepository.findById(loanId).orElseThrow();
+        var copyEntity = original.getCopy();
+        loanRepository.delete(original);
+        Loan backdated = loanRepository.save(new Loan(
+            book,
+            copyEntity,
+            patron,
+            LocalDate.now().minusDays(20),
+            LocalDate.now().minusDays(6)
+        ));
+
+        mvc.perform(post("/api/loans/" + backdated.getId() + "/fine/waive")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + librarianToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"Too early\"}"))
+            .andExpect(status().isConflict());
+
+        mvc.perform(post("/api/loans/" + backdated.getId() + "/return")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + librarianToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.fineStatus").value("UNPAID"))
+            .andExpect(jsonPath("$.fineAmount").value(3.00));
+
+        mvc.perform(post("/api/loans/" + backdated.getId() + "/fine/waive")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"Self waive\"}"))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/loans/" + backdated.getId() + "/fine/waive")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + librarianToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"First-time courtesy waiver\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.fineStatus").value("WAIVED"))
+            .andExpect(jsonPath("$.fineNote").value("First-time courtesy waiver"));
+
+        mvc.perform(post("/api/loans/" + backdated.getId() + "/fine/pay")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + librarianToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"Duplicate\"}"))
+            .andExpect(status().isConflict());
+
+        mvc.perform(post("/api/loans/" + backdated.getId() + "/fine/waive")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + librarianToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"Duplicate\"}"))
+            .andExpect(status().isConflict());
+    }
 }

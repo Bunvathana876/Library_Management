@@ -419,4 +419,76 @@ class LoanServiceTest {
         assertEquals(new BigDecimal("13.00"), unpaid.getFineAmount());
         verify(loanRepository, never()).save(any());
     }
+
+    @Test
+    void shouldWaiveReturnedUnpaidFineAndRejectInvalidWaiveStates() {
+        LocalDate today = LocalDate.of(2030, 6, 15);
+        java.time.Clock fixedClock = java.time.Clock.fixed(
+            today.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),
+            java.time.ZoneOffset.UTC
+        );
+        LoanService service = new LoanService(
+            bookRepository,
+            memberRepository,
+            loanRepository,
+            holdRepository,
+            null,
+            null,
+            CirculationPolicyProperties.defaults(),
+            fixedClock
+        );
+
+        Book book = new Book("Clean Architecture", "Robert C. Martin", 2017);
+        ReflectionTestUtils.setField(book, "id", 1L);
+        Member member = new Member("Alice", "alice@example.com");
+        ReflectionTestUtils.setField(member, "id", 2L);
+
+        // 1. Unreturned loan cannot be waived
+        Loan activeLoan = new Loan(book, member, today.minusDays(20), today.minusDays(6));
+        ReflectionTestUtils.setField(activeLoan, "id", 10L);
+        when(loanRepository.findBookIdById(10L)).thenReturn(Optional.of(1L));
+        when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
+        when(loanRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(activeLoan));
+
+        BusinessRuleException activeEx = assertThrows(
+            BusinessRuleException.class,
+            () -> service.waiveFine(10L, "Still out")
+        );
+        assertTrue(activeEx.getMessage().contains("Return the overdue book first"));
+
+        // 2. Returned loan with no unpaid fine (NONE) or already PAID cannot be waived
+        Loan noFineLoan = new Loan(book, member, today.minusDays(10), today.plusDays(4));
+        noFineLoan.markReturned(today);
+        ReflectionTestUtils.setField(noFineLoan, "id", 11L);
+        when(loanRepository.findBookIdById(11L)).thenReturn(Optional.of(1L));
+        when(loanRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(noFineLoan));
+
+        BusinessRuleException noFineEx = assertThrows(
+            BusinessRuleException.class,
+            () -> service.waiveFine(11L, "Nothing owed")
+        );
+        assertEquals("This loan does not have an unpaid fine", noFineEx.getMessage());
+
+        // 3. Returned loan with UNPAID fine waives cleanly with trimmed note
+        Loan unpaidLoan = new Loan(book, member, today.minusDays(20), today.minusDays(6));
+        unpaidLoan.markReturned(today);
+        unpaidLoan.assessFine(new BigDecimal("3.00"));
+        ReflectionTestUtils.setField(unpaidLoan, "id", 12L);
+        when(loanRepository.findBookIdById(12L)).thenReturn(Optional.of(1L));
+        when(loanRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(unpaidLoan));
+        when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        LoanResponse waived = service.waiveFine(12L, "  Courtesy waiver  ");
+        assertEquals(FineStatus.WAIVED, waived.fineStatus());
+        assertEquals("Courtesy waiver", waived.fineNote());
+        assertEquals(fixedClock.instant(), unpaidLoan.getFineSettledAt());
+        verify(loanRepository).save(unpaidLoan);
+
+        // 4. Already WAIVED loan cannot be waived again
+        BusinessRuleException alreadySettled = assertThrows(
+            BusinessRuleException.class,
+            () -> service.waiveFine(12L, "Second waiver")
+        );
+        assertEquals("This loan does not have an unpaid fine", alreadySettled.getMessage());
+    }
 }
