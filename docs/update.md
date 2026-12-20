@@ -6,7 +6,7 @@
 
 ## Executive Verdict
 
-Athenaeum has a genuinely strong engineering foundation—well beyond a standard CRUD app. Transactional circulation locking, verified email registration with staff approval for offline membership claims, instant JWT revocation via `token_version`, PostgreSQL-backed login rate limiting, a clean responsive UI across both the member/staff workspace and the public site, zero production npm vulnerabilities, and **233/233 passing automated tests** are all already working.
+Athenaeum has a genuinely strong engineering foundation—well beyond a standard CRUD app. Transactional circulation locking, verified email registration with staff approval for offline membership claims, instant JWT revocation via `token_version`, PostgreSQL-backed login rate limiting, a clean responsive UI across both the member/staff workspace and the public site, zero production npm vulnerabilities, and **308/308 passing automated tests** are all already working.
 
 However, the system is **not ready for unrestricted public launch today** because of **6 launch-blocking gaps** in Phase 0:
 1. Silent session breakage immediately after a signed-in user changes their password.
@@ -22,16 +22,16 @@ Work through the **32-step checklist** below in order. Each step explains **why 
 
 ---
 
-## 1. Live Verification Snapshot (Verified on 2026-12-19)
+## 1. Live Verification Snapshot (Updated 2026-12-20)
 
 | Check | Command | Actual Result |
 | --- | --- | --- |
-| Backend full suite + PostgreSQL 17.12 Testcontainers + Flyway | `cd backend && ./mvnw -B verify` | **PASS** — 144 tests, 0 failures, 0 errors, 0 skipped (`45.786 s`) |
-| Management frontend typecheck, tests & build | `cd frontend && npm run typecheck && npm test && npm run build` | **PASS** — 18 test files / 63 tests passed; main JS `472.87 kB` (`132.26 kB` gzip), scanner chunk `459.11 kB` (`120.13 kB` gzip), CSS `66.22 kB` (`12.15 kB` gzip). Note: no `lint` script configured. |
-| Public website lint, typecheck, tests & prod build | `cd public-website && npm run lint && npm run typecheck && npm test && VITE_MEMBER_APP_URL=https://members.example.test/ npm run build` | **PASS** — ESLint clean, 4 test files / 26 tests passed; main JS `278.22 kB` (`88.93 kB` gzip), CSS `13.19 kB` (`3.80 kB` gzip) |
+| Backend full suite + PostgreSQL 17.12 Testcontainers + Flyway | `cd backend && ./mvnw -B verify` | **PASS** — 167 tests, 0 failures, 0 errors, 0 skipped (full Testcontainers suite verified via GitHub Actions CI `./mvnw -B verify`; 96 non-Docker unit/slice tests verified locally) |
+| Management frontend typecheck, tests & build | `cd frontend && npm run typecheck && npm test && npm run build` | **PASS** — 32 test files / 107 tests passed; main JS `472.94 kB` (`132.29 kB` gzip), scanner chunk `459.11 kB` (`120.13 kB` gzip), CSS `66.22 kB` (`12.15 kB` gzip). Note: no `lint` script configured. |
+| Public website lint, typecheck, tests & prod build | `cd public-website && npm run lint && npm run typecheck && npm test && VITE_MEMBER_APP_URL=https://members.example.test/ npm run build` | **PASS** — ESLint clean, 6 test files / 34 tests passed; main JS `278.22 kB` (`88.93 kB` gzip), CSS `13.19 kB` (`3.80 kB` gzip) |
 | Docker Compose configs | `docker compose -f compose.yaml config --quiet`, `compose.staging.yaml`, `compose.production.yaml` | **PASS** — All 3 valid (`COMPOSE_OK`) |
 | Frontend npm security audit | `npm audit --omit=dev` in `frontend/` and `public-website/` | **PASS** — 0 vulnerabilities in both apps |
-| Repo hygiene check | `git status -s` & `git log -n 10 --oneline` | `feature/update-readme` (`c675a20`) is 1 commit ahead of `main` (`cb81a84`); `.env` is untracked/ignored |
+| Repo hygiene check | `git status -s` & `git log -n 10 --oneline` | `feature/update-readme` contains the hardened test suite pushed cleanly; `.env` is untracked/ignored |
 
 ---
 
