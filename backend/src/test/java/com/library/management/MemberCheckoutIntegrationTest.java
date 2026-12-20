@@ -60,7 +60,7 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
     @Autowired TestRegistrationMail mailbox;
     Reader register() throws Exception {
         String email = UUID.randomUUID() + "@checkout.test";
-        postJson("/api/auth/register", Map.of("fullName", "Checkout Reader", "email", email, "password", PASSWORD), null)
+        postJson("/api/auth/register", Map.of("email", email), null)
             .andExpect(status().isAccepted());
         postJson("/api/auth/verify", Map.of("token",mailbox.token(email),"fullName","Checkout Reader","password",PASSWORD),null)
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));

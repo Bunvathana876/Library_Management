@@ -29,16 +29,38 @@ public class RegistrationMail {
         boolean production = environment.matchesProfiles("production & !staging");
         if (production && !hasPublicHostname(uri.getHost()))
             throw new IllegalArgumentException("LIBRARY_MEMBER_APP_URL requires a public HTTPS hostname");
+        int port = uri.getPort();
         if (uri.getHost() == null
                 || uri.getFragment() != null
                 || uri.getQuery() != null
                 || uri.getUserInfo() != null
+                || (port != -1 && (port < 1 || port > 65535))
                 || !("https".equals(uri.getScheme()) || (local && "http".equals(uri.getScheme()))))
             throw new IllegalArgumentException(
                     "Configure an HTTPS member URL or a loopback HTTP URL");
-        this.applicationUrl = uri.toASCIIString();
+        this.applicationUrl = normalizeApplicationUrl(uri);
         this.from = from;
         this.enabled = enabled;
+    }
+
+    private static String normalizeApplicationUrl(java.net.URI uri) {
+        int port = uri.getPort();
+        boolean defaultPort =
+                ("https".equals(uri.getScheme()) && port == 443)
+                        || ("http".equals(uri.getScheme()) && port == 80);
+        try {
+            return new java.net.URI(
+                            uri.getScheme(),
+                            null,
+                            uri.getHost(),
+                            defaultPort ? -1 : port,
+                            uri.getPath(),
+                            null,
+                            null)
+                    .toASCIIString();
+        } catch (java.net.URISyntaxException ex) {
+            throw new IllegalArgumentException("Invalid member application URL", ex);
+        }
     }
 
     private static boolean hasPublicHostname(String host) {

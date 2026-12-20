@@ -295,7 +295,7 @@ class SecurityIntegrationTest extends PostgresIntegrationTest {
             "POST",
             "/api/auth/register",
             """
-            {"fullName":"Self Patron","email":"%s","password":"SelfStrongPass123!"}
+            {"email":"%s"}
             """.formatted(TEST_CREATED_EMAIL),
             null
         );

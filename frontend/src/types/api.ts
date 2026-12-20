@@ -271,11 +271,6 @@ export interface AccountResponse {
   enabled: boolean;
 }
 
-export interface HealthResponse {
-  status: string;
-  groups?: string[];
-}
-
 export interface ProblemDetail {
   type?: string;
   title?: string;

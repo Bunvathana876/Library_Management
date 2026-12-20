@@ -75,12 +75,14 @@ services:
     environment:
       MEMBER_HOST: ${MEMBER_HOST:?Set the member hostname}
       PUBLIC_HOST: ${PUBLIC_HOST:?Set a different public website hostname}
+      HTTP_PORT: ${HTTP_PORT:-80}
       HTTPS_PORT: ${HTTPS_PORT:-443}
-      NGINX_ENVSUBST_FILTER: '^(MEMBER_HOST|PUBLIC_HOST|HTTPS_PORT)$$'
+      NGINX_ENVSUBST_FILTER: '^(MEMBER_HOST|PUBLIC_HOST|HTTP_PORT|HTTPS_PORT)$$'
     volumes:
       - ./deploy/production.nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${TLS_DIRECTORY:?Directory containing fullchain.pem and privkey.pem}:/etc/athenaeum/tls:ro
     ports:
+      - "${HTTPS_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:${HTTP_PORT:-80}"
       - "${HTTPS_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
     networks: [web]
     depends_on:

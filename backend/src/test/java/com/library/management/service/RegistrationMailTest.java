@@ -21,7 +21,8 @@ class RegistrationMailTest {
     @ValueSource(strings = {"", "http://members.example.test/", "http://localhost:3000/",
             "https://sub.localhost./", "https://127.2.3.4/", "https://[::1]/",
             "https://user@members.example.test/", "https://members.example.test/?a",
-            "https://members.example.test/#books"})
+            "https://members.example.test/#books",
+            "https://members.example.test:0/", "https://members.example.test:70000/"})
     void rejectsUnsafeProductionUrls(String url) {
         environment.setActiveProfiles("production");
         assertThrows(IllegalArgumentException.class,
@@ -49,6 +50,52 @@ class RegistrationMailTest {
         verify(sender).send(message.capture());
         assertEquals("library@example.test", message.getValue().getFrom());
         assertTrue(message.getValue().getText().contains("\nhttps://members.example.test/reader/#verify=fixture\n"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "https://members.example.test:443/,https://members.example.test/#verify=fixture",
+        "https://members.example.test:443/reader/,https://members.example.test/reader/#verify=fixture",
+        "https://members.example.test:8443/,https://members.example.test:8443/#verify=fixture"
+    })
+    void stripsDefault443PortWhilePreservingCustomHttpsPort(String mapping) {
+        String[] parts = mapping.split(",", 2);
+        environment.setActiveProfiles("production");
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        var sender = mock(JavaMailSender.class);
+        when(provider.getIfAvailable()).thenReturn(sender);
+
+        var mail = new RegistrationMail(provider, parts[0], "library@example.test", true, environment);
+        mail.send("reader@example.test", "fixture");
+
+        var message = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(sender).send(message.capture());
+        String body = message.getValue().getText();
+        assertTrue(body.contains("\n" + parts[1] + "\n"), body);
+        assertFalse(body.contains(":443"), body);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "http://localhost:80/,http://localhost/#verify=fixture",
+        "http://127.0.0.1:3100/,http://127.0.0.1:3100/#verify=fixture"
+    })
+    void stripsDefault80PortWhilePreservingCustomStagingLoopbackPort(String mapping) {
+        String[] parts = mapping.split(",", 2);
+        environment.setActiveProfiles("production", "staging");
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        var sender = mock(JavaMailSender.class);
+        when(provider.getIfAvailable()).thenReturn(sender);
+
+        var mail = new RegistrationMail(provider, parts[0], "staging@localhost", true, environment);
+        mail.send("reader@example.test", "fixture");
+
+        var message = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(sender).send(message.capture());
+        String body = message.getValue().getText();
+        assertTrue(body.contains("\n" + parts[1] + "\n"), body);
     }
 
     @Test

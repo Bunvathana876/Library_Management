@@ -57,7 +57,7 @@ export function defaultStatusMessage(status: number, fallback = 'Request failed'
     case 502:
     case 503:
     case 504:
-      return 'Backend API server is unreachable. Verify Spring Boot is running on port 8080.';
+      return 'The library service is temporarily unavailable. Please wait a moment and try again.';
     default:
       return fallback;
   }
@@ -75,7 +75,7 @@ export function formatApiErrorMessage(err: unknown, context?: 'deleteBook'): str
     return err.detail;
   }
   if (err instanceof TypeError) {
-    return 'Cannot reach the Spring Boot API server. Make sure the backend is running on port 8080.';
+    return 'Unable to reach the library server. Check your internet connection and try again.';
   }
   if (err instanceof Error) {
     return err.message;

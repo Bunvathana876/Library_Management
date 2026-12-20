@@ -1,4 +1,29 @@
 # Only these two names are served. Certificates are provisioned outside Compose.
+# HTTP rejects unknown Host headers and redirects known hostnames to HTTPS.
+server {
+    listen ${HTTP_PORT} default_server;
+    server_name _;
+    server_tokens off;
+    return 421;
+}
+
+server {
+    listen ${HTTP_PORT};
+    server_name ${MEMBER_HOST} ${PUBLIC_HOST};
+    server_tokens off;
+    set $https_port_suffix ":${HTTPS_PORT}";
+    if ($https_port_suffix = ":443") {
+        set $https_port_suffix "";
+    }
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        try_files $uri =404;
+    }
+    location / {
+        return 301 https://$host$https_port_suffix$request_uri;
+    }
+}
+
 server {
     listen ${HTTPS_PORT} ssl default_server;
     ssl_reject_handshake on;
@@ -10,23 +35,36 @@ map $http_origin $browser_origin {
     default $http_origin;
 }
 
-map $host $robots_header {
-    default "noindex, nofollow";
-    ${PUBLIC_HOST} "";
-}
-
 resolver 127.0.0.11 valid=10s ipv6=off;
 ssl_certificate /etc/athenaeum/tls/fullchain.pem;
 ssl_certificate_key /etc/athenaeum/tls/privkey.pem;
 ssl_protocols TLSv1.2 TLSv1.3;
+ssl_session_cache shared:SSL:10m;
+ssl_session_timeout 1d;
+ssl_session_tickets off;
 server_tokens off;
-add_header X-Content-Type-Options nosniff always;
-add_header X-Frame-Options DENY always;
-add_header Referrer-Policy strict-origin-when-cross-origin always;
-add_header X-Robots-Tag $robots_header always;
+
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_comp_level 5;
+gzip_min_length 1024;
+gzip_types
+    text/plain
+    text/css
+    application/javascript
+    application/json
+    application/problem+json
+    application/xml
+    image/svg+xml;
 
 # Reconstruct forwarding metadata at the only published listener. Client-supplied
 # forwarding headers never reach Spring. Preserve bearer authentication and JSON bodies.
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_connect_timeout 5s;
+proxy_send_timeout 30s;
+proxy_read_timeout 60s;
 proxy_pass_request_headers off;
 proxy_set_header Host $http_host;
 proxy_set_header X-Forwarded-Host $http_host;
@@ -40,8 +78,18 @@ proxy_set_header Origin $http_origin;
 
 server {
     listen ${HTTPS_PORT} ssl;
+    http2 on;
     server_name ${MEMBER_HOST};
     root /usr/share/nginx/html;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
     if ($browser_origin != "$scheme://$http_host") { return 403; }
     location /api/ {
         set $backend http://api:8080;
@@ -55,7 +103,24 @@ server {
 
 server {
     listen ${HTTPS_PORT} ssl;
+    http2 on;
     server_name ${PUBLIC_HOST};
+
+    # Strip upstream headers from public-website Nginx so the edge emits one authoritative set.
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header Referrer-Policy;
+    proxy_hide_header X-Robots-Tag;
+    proxy_hide_header Permissions-Policy;
+    proxy_hide_header Content-Security-Policy;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
     if ($browser_origin != "$scheme://$http_host") { return 403; }
     location / {
         set $website http://public-website:80;
