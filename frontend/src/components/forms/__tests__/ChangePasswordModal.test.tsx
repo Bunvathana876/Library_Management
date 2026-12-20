@@ -120,4 +120,55 @@ describe('ChangePasswordModal', () => {
       'Current password is incorrect',
     );
   });
+
+  it('blocks invalid or oversized UTF-8 passwords client-side and supports visibility toggles', async () => {
+    const changePasswordSpy = vi.spyOn(authApi, 'changePassword');
+
+    await act(async () => {
+      root.render(<ChangePasswordModal open email="reader@athenaeum.local" onClose={vi.fn()} />);
+    });
+
+    const currentInput = container.querySelector<HTMLInputElement>('#change-current-password')!;
+    const newInput = container.querySelector<HTMLInputElement>('#change-new-password')!;
+    const form = container.querySelector<HTMLFormElement>('form')!;
+
+    const currentToggle = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Show current password"]',
+    )!;
+    const newToggle = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Show new password"]',
+    )!;
+
+    expect(currentInput.type).toBe('password');
+    expect(newInput.type).toBe('password');
+
+    await act(async () => {
+      currentToggle.click();
+      newToggle.click();
+    });
+    expect(currentInput.type).toBe('text');
+    expect(newInput.type).toBe('text');
+    expect(currentToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(newToggle.getAttribute('aria-pressed')).toBe('true');
+
+    // Submit empty fields -> ErrorSummary renders both errors
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(changePasswordSpy).not.toHaveBeenCalled();
+    const summary = container.querySelector('.error-summary');
+    expect(summary?.textContent).toContain('Current password');
+    expect(summary?.textContent).toContain('New password');
+
+    // Submit oversized 73-byte UTF-8 password -> blocked client-side
+    await act(async () => {
+      setNativeInputValue(currentInput, 'OldPassword123!');
+      setNativeInputValue(newInput, 'a'.repeat(70) + 'ក');
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(changePasswordSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('.error-summary')?.textContent).toContain('72 UTF-8 bytes');
+  });
 });
