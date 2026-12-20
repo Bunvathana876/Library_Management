@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidNewPassword, passwordByteLength } from './passwordPolicy';
+import { isValidNewPassword, passwordByteLength } from '@/utils/passwordPolicy';
 
 describe('new password policy', () => {
   it('counts UTF-8 bytes at the bcrypt boundary', () => {

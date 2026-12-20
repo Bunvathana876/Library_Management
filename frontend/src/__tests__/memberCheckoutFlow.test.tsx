@@ -7,7 +7,6 @@ import { authApi } from '@/api/authApi';
 import { booksApi } from '@/api/booksApi';
 import { memberPortalApi } from '@/api/memberPortalApi';
 import { notificationsApi } from '@/api/notificationsApi';
-import { healthApi } from '@/api/healthApi';
 import { ApiError } from '@/utils/errors';
 import type { LoanResponse, MemberBookshelfResponse } from '@/types/api';
 
@@ -50,7 +49,6 @@ beforeEach(() => {
   vi.spyOn(booksApi, 'getBook').mockResolvedValue(book);
   vi.spyOn(booksApi, 'listCopies').mockResolvedValue([]);
   vi.spyOn(booksApi, 'listBooks').mockResolvedValue([book]);
-  vi.spyOn(healthApi, 'getHealth').mockResolvedValue({ status: 'UP' });
   vi.spyOn(notificationsApi, 'listNotifications').mockResolvedValue({ items: [], unreadCount: 0 });
   vi.spyOn(memberPortalApi, 'getBookshelf').mockResolvedValue(shelf);
   vi.spyOn(memberPortalApi, 'borrowBook').mockImplementation(async () => {

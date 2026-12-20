@@ -18,7 +18,6 @@ vi.mock('@/context/ToastContext', () => ({
 }));
 const { notify } = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock('@/api/booksApi', () => ({ booksApi: { listBooks: vi.fn() } }));
-vi.mock('@/api/healthApi', () => ({ healthApi: { getHealth: vi.fn().mockResolvedValue({ status: 'UP' }) } }));
 vi.mock('@/components/layout/Sidebar', () => ({
   Sidebar: ({ counts, onSelectTab }: { counts: { books: number }; onSelectTab: (tab: string) => void }) =>
     <button data-testid="sidebar" onClick={() => onSelectTab('overview')}>{counts.books}</button>,
