@@ -41,6 +41,7 @@
   height: auto;
   aspect-ratio: 2/1;
   object-fit: cover;
+  border-radius: 10px;
 }
 .info-split,
 .info-steps li,
@@ -82,8 +83,14 @@
 .info-faq summary {
   font: inherit;
   font-size: 1rem;
-  padding: 15px 2px;
+  font-weight: 500;
+  padding: 15px 6px;
+  border-radius: 6px;
   cursor: pointer;
+  transition: color 140ms var(--ease-out);
+}
+.info-faq summary:hover {
+  color: var(--rust);
 }
 .info-faq summary::marker {
   color: #91462e;
@@ -174,10 +181,11 @@
 }
 .contact,
 .missing {
-  padding-inline: clamp(16px, 4vw, 64px);
+  padding-inline: clamp(20px, 4vw, 64px);
   margin-block: clamp(24px, 5vw, 64px);
   border-left: 3px solid var(--rust);
-  background: #efede4;
+  border-radius: 0 10px 10px 0;
+  background: #f2efe5;
 }
 .info-help .under {
   margin: 0;

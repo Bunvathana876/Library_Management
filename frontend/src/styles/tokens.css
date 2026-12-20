@@ -1,4 +1,4 @@
-/* Athenaeum: paper, ink, and forest. Shared primitives and semantic roles. */
+/* Athenaeum: archival cotton paper, forest ink, linen cloth, and terracotta. */
 :root {
   color-scheme: light;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -22,72 +22,74 @@
   --text-md: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.5rem;
-  --text-display: clamp(1.75rem, 2.4vw, 2.25rem);
+  --text-display: clamp(1.875rem, 2.5vw, 2.375rem);
 
-  --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-card: 6px;
-  --radius-pill: 4px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 12px;
+  --radius-pill: 6px;
 
-  --sidebar-width: 200px;
-  --topbar-height: 72px;
+  --sidebar-width: 248px;
+  --topbar-height: 68px;
   --bottom-nav-height: 64px;
   --content-max-width: 1480px;
 
-  --duration-fast: 120ms;
-  --duration-normal: 160ms;
-  --duration-slow: 200ms;
-  --ease-standard: ease-out;
-  --ease-out: ease-out;
+  --duration-fast: 140ms;
+  --duration-normal: 200ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --bg-canvas: #fbf2df;
-  --bg-surface: #fff8eb;
-  --bg-surface-muted: #f1e4ce;
-  --bg-surface-hover: #ebddc4;
-  --border-subtle: #cec0a9;
-  --border-strong: #8c806b;
+  --bg-canvas: #faf8f1;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f2efe6;
+  --bg-surface-hover: #eae5d8;
+  --border-subtle: #e0dacb;
+  --border-strong: #b4ad9c;
 
-  --text-primary: #302b24;
-  --text-secondary: #605749;
-  --text-muted: #665d50;
+  --text-primary: #1c2e26;
+  --text-secondary: #4e5d54;
+  --text-muted: #627067;
 
-  --accent: #973d1d;
-  --accent-hover: #783014;
+  --accent: #9a3f20;
+  --accent-hover: #7d3117;
   --accent-text: #ffffff;
-  --accent-soft: #f6dfc7;
-  --accent-ring: #c58156;
+  --accent-soft: #f7eae3;
+  --accent-ring: rgb(154 63 32 / 0.28);
 
-  --success: #28603d;
-  --success-soft: #edf4ed;
-  --success-border: #bfd2c0;
-  --warning: #87520e;
-  --warning-soft: #faf0dc;
-  --warning-border: #ddc89e;
-  --danger: #a4342d;
-  --danger-solid: #a4342d;
-  --danger-soft: #fbeeea;
-  --danger-border: #e2b8b0;
-  --info: #365b78;
-  --info-soft: #edf2f7;
-  --info-border: #c0d0dd;
+  --success: #235c39;
+  --success-soft: #eaf3ec;
+  --success-border: #b6d1be;
+  --warning: #844e0c;
+  --warning-soft: #fbf0dc;
+  --warning-border: #dec698;
+  --danger: #a2302a;
+  --danger-solid: #a2302a;
+  --danger-soft: #fcedea;
+  --danger-border: #e5b7b0;
+  --info: #2d5575;
+  --info-soft: #ebf1f6;
+  --info-border: #b9cde0;
 
-  --backdrop-scrim: rgb(18 26 20 / 0.44);
-  --shadow-sm: none;
-  --shadow-md: 0 4px 12px rgb(27 39 29 / 0.08);
-  --shadow-lg: 0 16px 48px rgb(27 39 29 / 0.18);
+  --backdrop-scrim: rgb(22 28 24 / 0.46);
+  --shadow-sm: 0 1px 2px rgb(28 46 38 / 0.05);
+  --shadow-md: 0 6px 18px rgb(28 46 38 / 0.07);
+  --shadow-lg: 0 18px 44px rgb(28 46 38 / 0.14);
   --scrollbar-track: var(--bg-canvas);
-  --scrollbar-thumb: #afb6ab;
+  --scrollbar-thumb: #c4beae;
 
-  --catalog-search-band: #f4d858;
-  --sidebar-bg: #f6ead4;
-  --sidebar-border: #cec0a9;
+  --catalog-search-band: var(--bg-surface);
+  --sidebar-bg: #f4f0e6;
+  --sidebar-border: #e0dacb;
   --sidebar-text: var(--text-primary);
   --sidebar-text-secondary: var(--text-secondary);
   --sidebar-text-muted: var(--text-muted);
-  --sidebar-hover-bg: #ede0c6;
-  --sidebar-active-bg: #f2d5af;
+  --sidebar-hover-bg: #ebe6d9;
+  --sidebar-active-bg: #efe3da;
 
   --card-bg: var(--bg-surface);
   --card-border: var(--border-subtle);
@@ -98,7 +100,7 @@
   --btn-primary-bg-hover: var(--accent-hover);
   --btn-radius: var(--radius-sm);
   --btn-height: 2.625rem;
-  --btn-height-sm: 2.375rem;
+  --btn-height-sm: 2.25rem;
 
   --input-bg: var(--bg-surface);
   --input-border: var(--border-strong);
@@ -114,44 +116,45 @@
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
-  --catalog-search-band: #3c3b29;
-  --bg-canvas: #171e1a;
-  --bg-surface: #1e2821;
-  --bg-surface-muted: #273229;
-  --bg-surface-hover: #344136;
-  --border-subtle: #3b493e;
-  --border-strong: #718174;
+  --catalog-search-band: var(--bg-surface);
+  --bg-canvas: #161513;
+  --bg-surface: #1d1b18;
+  --bg-surface-muted: #26231f;
+  --bg-surface-hover: #302c27;
+  --border-subtle: #2e2a25;
+  --border-strong: #635c53;
 
-  --text-primary: #f0f0e6;
-  --text-secondary: #c0c9be;
-  --text-muted: #a8b5a7;
+  --text-primary: #f2ede4;
+  --text-secondary: #b8b1a5;
+  --text-muted: #938c80;
 
-  --accent: #a4c8ae;
-  --accent-hover: #bedac6;
-  --accent-text: #172e20;
-  --accent-soft: #2b3f30;
-  --accent-ring: #738f7b;
+  --accent: #d97a54;
+  --accent-hover: #e6906d;
+  --accent-text: #16120f;
+  --accent-soft: #31231c;
+  --accent-ring: rgb(217 122 84 / 0.36);
 
-  --success: #a4cfad;
-  --success-soft: #293b2c;
-  --success-border: #526d56;
-  --warning: #e3c282;
-  --warning-soft: #3d3422;
-  --warning-border: #746039;
-  --danger: #f0afa3;
-  --danger-solid: #b93d35;
-  --danger-soft: #422d29;
-  --danger-border: #82564d;
-  --info: #afc9df;
-  --info-soft: #293642;
-  --info-border: #4f667b;
+  --success: #5cc991;
+  --success-soft: #1b2d23;
+  --success-border: #355a45;
+  --warning: #e5be76;
+  --warning-soft: #2e2618;
+  --warning-border: #614e2c;
+  --danger: #ef8a7e;
+  --danger-solid: #c24136;
+  --danger-soft: #331e1c;
+  --danger-border: #6e3b36;
+  --info: #89b8dc;
+  --info-soft: #1d2833;
+  --info-border: #3a546b;
 
-  --backdrop-scrim: rgb(8 12 9 / 0.68);
-  --sidebar-bg: #1c251e;
-  --sidebar-border: #3b493e;
-  --sidebar-hover-bg: #29362b;
-  --sidebar-active-bg: #304434;
-  --scrollbar-thumb: #667569;
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.28);
-  --shadow-lg: 0 16px 48px rgb(0 0 0 / 0.42);
+  --backdrop-scrim: rgb(8 7 6 / 0.72);
+  --sidebar-bg: #11100f;
+  --sidebar-border: #2c2823;
+  --sidebar-hover-bg: #22201c;
+  --sidebar-active-bg: #2b231e;
+  --scrollbar-thumb: #4b453e;
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.34);
+  --shadow-lg: 0 20px 52px rgb(0 0 0 / 0.52);
 }

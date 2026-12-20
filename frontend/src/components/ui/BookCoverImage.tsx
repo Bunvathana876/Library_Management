@@ -62,11 +62,9 @@ export function BookCoverImage({
       aria-label={alt || undefined}
       aria-hidden={alt ? undefined : true}
     >
+      <span className="cover-imprint" aria-hidden="true" />
       <span className="cover-placeholder-title">{book.title}</span>
       <span className="cover-placeholder-author">{book.author}</span>
-      <span className="cover-placeholder-note">
-        {resolvedSrc && !loaded ? 'Loading cover' : 'Cover unavailable'}
-      </span>
     </span>
   );
 
