@@ -83,7 +83,7 @@ Do not weaken or remove these existing safeguards while implementing updates:
     1. In `RegistrationMail`, strip default ports (`443` for `https`, `80` for `http`) when constructing `applicationUrl` (e.g., rebuild the `URI` with `port = -1` when it matches the scheme's default port).
     2. Add a unit test in `backend/src/test/java/com/library/management/service/RegistrationMailTest.java` verifying `https://members.example.test:443/` generates links beginning with `https://members.example.test/#verify=`.
 
-- [ ] **Step 4 — Remove Internal Tech-Stack & Port Leaks from User-Facing Errors**
+- [x] **Step 4 — Remove Internal Tech-Stack & Port Leaks from User-Facing Errors**
   - **Why it matters:** When the backend is unreachable or restarting (`502`/`503`/`504` or `TypeError` network errors), users see developer debugging text exposing internal framework and port details (`"Verify Spring Boot is running on port 8080."` and `"Cannot reach the Spring Boot API server. Make sure the backend is running on port 8080."`).
   - **Exact location:** `frontend/src/utils/errors.ts` (lines 57–60 and 77–79) and `frontend/src/utils/__tests__/errors.test.ts`.
   - **How to update:**
