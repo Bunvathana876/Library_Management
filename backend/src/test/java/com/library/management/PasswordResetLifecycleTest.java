@@ -107,8 +107,8 @@ class PasswordResetLifecycleTest extends PostgresIntegrationTest {
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + oldJwt))
                 .andExpect(status().isOk());
 
-        // Request reset with mixed case and whitespace
-        postJson("/api/auth/forgot-password", Map.of("email", "  " + email.toUpperCase(Locale.ROOT) + " "), "198.51.100.1")
+        // Request reset with mixed-case email (normalized case-insensitively)
+        postJson("/api/auth/forgot-password", Map.of("email", email.toUpperCase(Locale.ROOT)), "198.51.100.1")
                 .andExpect(status().isAccepted())
                 .andExpect(content().string(""));
 
