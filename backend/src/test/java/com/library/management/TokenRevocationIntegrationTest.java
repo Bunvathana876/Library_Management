@@ -122,7 +122,7 @@ class TokenRevocationIntegrationTest extends PostgresIntegrationTest {
                 throw new AssertionError(ex);
             }
             return snapshot;
-        }, jwtService, accounts, limits);
+        }, jwtService, accounts, limits, null, null);
 
         try (var executor = Executors.newSingleThreadExecutor()) {
             var pending = executor.submit(() -> overlappingLogin.login(

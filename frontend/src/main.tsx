@@ -6,16 +6,29 @@ import '@/styles/components.css';
 import '@/styles/layout.css';
 import App from '@/App';
 
+import { ResetPassword } from '@/components/forms/ResetPassword';
 import { VerifyRegistration } from '@/components/forms/VerifyRegistration';
 
-function takeVerificationToken() {
-  if (!window.location.hash.startsWith('#verify=')) return null;
-  const token = window.location.hash.slice(8);
-  window.history.replaceState(null, '', window.location.pathname);
-  return token;
+type AuthHashAction =
+  | { kind: 'verify'; token: string }
+  | { kind: 'reset'; token: string };
+
+function takeAuthHashAction(): AuthHashAction | null {
+  const { hash } = window.location;
+  if (hash.startsWith('#verify=')) {
+    const token = hash.slice(8);
+    window.history.replaceState(null, '', window.location.pathname);
+    return { kind: 'verify', token };
+  }
+  if (hash.startsWith('#reset=')) {
+    const token = hash.slice(7);
+    window.history.replaceState(null, '', window.location.pathname);
+    return { kind: 'reset', token };
+  }
+  return null;
 }
 
-const initialToken = takeVerificationToken();
+const initialAction = takeAuthHashAction();
 
 async function loadPolyfills() {
   if (typeof Temporal === 'undefined') {
@@ -28,12 +41,22 @@ async function loadPolyfills() {
 
 loadPolyfills().finally(() => {
   const root = createRoot(document.getElementById('root')!);
-  function render(token: string | null) {
-    root.render(<StrictMode>{token === null ? <App /> : <VerifyRegistration key={token} token={token} />}</StrictMode>);
+  function render(action: AuthHashAction | null) {
+    root.render(
+      <StrictMode>
+        {action === null ? (
+          <App />
+        ) : action.kind === 'verify' ? (
+          <VerifyRegistration key={action.token} token={action.token} />
+        ) : (
+          <ResetPassword key={action.token} token={action.token} />
+        )}
+      </StrictMode>,
+    );
   }
   window.addEventListener('hashchange', () => {
-    const token = takeVerificationToken();
-    if (token !== null) render(token);
+    const action = takeAuthHashAction();
+    if (action !== null) render(action);
   });
-  render(takeVerificationToken() ?? initialToken);
+  render(takeAuthHashAction() ?? initialAction);
 });

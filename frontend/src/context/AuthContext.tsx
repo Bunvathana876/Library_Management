@@ -19,6 +19,8 @@ interface StoredSession {
   expiresAt: number;
 }
 
+export type AuthMode = 'login' | 'register' | 'forgot';
+
 interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
@@ -29,7 +31,7 @@ interface AuthContextValue {
   isAdmin: boolean;
   isMember: boolean;
   signInModalOpen: boolean;
-  signInMode: 'login' | 'register';
+  signInMode: AuthMode;
   openSignInModal: () => void;
   openRegisterModal: () => void;
   closeSignInModal: () => void;
@@ -78,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isRestoring, setIsRestoring] = useState(session !== null);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
-  const [signInMode, setSignInMode] = useState<'login' | 'register'>('login');
+  const [signInMode, setSignInMode] = useState<AuthMode>('login');
   const sessionRef = useRef<StoredSession | null>(session);
   const activeRequest = useRef<AbortController | null>(null);
 
@@ -158,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (isRestoring || sessionUnavailable) return;
     const location = new URL(window.location.href);
     const requested = location.searchParams.get('auth');
-    if (requested !== 'login' && requested !== 'register') return;
+    if (requested !== 'login' && requested !== 'register' && requested !== 'forgot') return;
     location.searchParams.delete('auth');
     window.history.replaceState(window.history.state, '', location);
     if (!user) {

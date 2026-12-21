@@ -91,7 +91,13 @@ public class SecurityConfig {
 
                 // Public authentication
                 .requestMatchers(
-                    HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/resend", "/api/auth/verify"
+                    HttpMethod.POST,
+                    "/api/auth/login",
+                    "/api/auth/register",
+                    "/api/auth/resend",
+                    "/api/auth/verify",
+                    "/api/auth/forgot-password",
+                    "/api/auth/reset-password"
                 ).permitAll()
                 .requestMatchers(
                     HttpMethod.POST, "/api/auth/change-password"

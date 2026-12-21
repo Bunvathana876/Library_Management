@@ -122,4 +122,68 @@ class RegistrationMailTest {
                         .getStatusCode()
                         .value());
     }
+
+    @Test
+    void passwordResetMailUsesNormalizedUrlWithoutDefault443Port() {
+        environment.setActiveProfiles("production");
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        var sender = mock(JavaMailSender.class);
+        when(provider.getIfAvailable()).thenReturn(sender);
+
+        var mail =
+                new RegistrationMail(
+                        provider,
+                        "https://members.example.test:443/reader/",
+                        "library@example.test",
+                        true,
+                        environment);
+        mail.ensureAvailable();
+        mail.sendPasswordReset("reader@example.test", "reset-fixture");
+
+        var message = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(sender).send(message.capture());
+        assertEquals("library@example.test", message.getValue().getFrom());
+        assertEquals("Reset your Athenaeum password", message.getValue().getSubject());
+        String body = message.getValue().getText();
+        assertTrue(body.contains("\nhttps://members.example.test/reader/#reset=reset-fixture\n"), body);
+        assertFalse(body.contains(":443"), body);
+    }
+
+    @Test
+    void passwordResetMailReportsUnavailableWhenDisabledOrTransportFails() {
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        var disabled =
+                new RegistrationMail(
+                        provider, "https://member.example.test/", "library@example.test", false, new MockEnvironment());
+        assertEquals(
+                503,
+                assertThrows(ResponseStatusException.class, disabled::ensureAvailable)
+                        .getStatusCode()
+                        .value());
+        assertEquals(
+                503,
+                assertThrows(
+                                ResponseStatusException.class,
+                                () -> disabled.sendPasswordReset("reader@example.test", "fixture"))
+                        .getStatusCode()
+                        .value());
+
+        var sender = mock(JavaMailSender.class);
+        when(provider.getIfAvailable()).thenReturn(sender);
+        doThrow(new MailSendException("SMTP unavailable"))
+                .when(sender)
+                .send(any(SimpleMailMessage.class));
+        var enabled =
+                new RegistrationMail(
+                        provider, "https://member.example.test/", "library@example.test", true, new MockEnvironment());
+        assertEquals(
+                503,
+                assertThrows(
+                                ResponseStatusException.class,
+                                () -> enabled.sendPasswordReset("reader@example.test", "fixture"))
+                        .getStatusCode()
+                        .value());
+    }
 }

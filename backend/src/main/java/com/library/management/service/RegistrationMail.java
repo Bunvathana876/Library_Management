@@ -71,6 +71,10 @@ public class RegistrationMail {
                 && !name.endsWith(".localhost");
     }
 
+    public void ensureAvailable() {
+        if (!enabled || sender.getIfAvailable() == null) throw unavailable();
+    }
+
     public void send(String email, String token) {
         JavaMailSender mail = sender.getIfAvailable();
         if (!enabled || mail == null) throw unavailable();
@@ -91,9 +95,29 @@ public class RegistrationMail {
         }
     }
 
+    public void sendPasswordReset(String email, String token) {
+        JavaMailSender mail = sender.getIfAvailable();
+        if (!enabled || mail == null) throw unavailable();
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(email);
+        message.setSubject("Reset your Athenaeum password");
+        message.setText(
+                "To reset your Athenaeum password, open this link within 30 minutes:\n"
+                        + applicationUrl
+                        + "#reset="
+                        + token
+                        + "\nIf you did not request a password reset, ignore this email.");
+        try {
+            mail.send(message);
+        } catch (MailException ex) {
+            throw unavailable();
+        }
+    }
+
     private ResponseStatusException unavailable() {
         return new ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE,
-                "Verification email is unavailable. Try again later.");
+                "Email delivery is unavailable. Try again later.");
     }
 }

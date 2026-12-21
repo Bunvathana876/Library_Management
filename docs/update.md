@@ -90,7 +90,7 @@ Do not weaken or remove these existing safeguards while implementing updates:
     1. Replace both messages in `frontend/src/utils/errors.ts` with plain, user-friendly guidance (e.g., `"The library service is temporarily unavailable. Please wait a moment and try again."` and `"Unable to reach the library server. Check your internet connection and try again."`).
     2. Update `frontend/src/utils/__tests__/errors.test.ts` to assert the updated copy.
 
-- [ ] **Step 5 — Build Self-Service "Forgot Password" Flow**
+- [x] **Step 5 — Build Self-Service "Forgot Password" Flow**
   - **Why it matters:** Neither patrons nor staff can reset a forgotten password themselves; an `ADMIN` must intervene manually in Staff & Accounts.
   - **Exact location:** `backend/src/main/java/com/library/management/controller/AuthController.java`, new `PasswordResetService.java`, Flyway `V14`, `frontend/src/components/forms/SignInModal.tsx`, `frontend/src/main.tsx` (`#reset=` handler), and new `ResetPassword.tsx`.
   - **How to update:** Mirror the security model proven in `RegistrationService`:
