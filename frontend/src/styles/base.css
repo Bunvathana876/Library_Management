@@ -24,6 +24,11 @@ body {
     color var(--duration-normal) var(--ease-out);
 }
 
+::selection {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
 main:focus {
   outline: none;
 }
@@ -163,12 +168,28 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  }
+
+  .btn,
+  .nav-item-btn,
+  .catalog-card,
+  .recent-book,
+  .catalog-card-cover-img,
+  .book-cover-placeholder,
+  dialog.modal-dialog,
+  .drawer-dialog,
+  .notif-popover,
+  .toast-region[popover] {
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 140ms !important;
   }
 }

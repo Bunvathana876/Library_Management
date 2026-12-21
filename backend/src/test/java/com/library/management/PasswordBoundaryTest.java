@@ -29,6 +29,7 @@ class PasswordBoundaryTest {
                     new CreateAccountRequest("person@example.test", password, UserRole.MEMBER),
                     new ChangePasswordRequest("old password", password),
                     new ResetPasswordRequest(password),
+                    new CompletePasswordResetRequest("x".repeat(43), password),
                     new RegistrationController.VerifyRequest("x".repeat(43), "Reader", password))) {
                     assertEquals(length == 73, validator.validate(request).stream()
                         .anyMatch(violation -> violation.getMessage().contains("UTF-8 bytes")),

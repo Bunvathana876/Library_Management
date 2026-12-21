@@ -34,6 +34,24 @@ export const authApi = {
       {method: 'POST', body: {token, fullName, password}, auth: false});
   },
 
+  forgotPassword(email: string): Promise<void> {
+    return apiRequest<void>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: { email },
+      auth: false,
+      skipUnauthorizedHandler: true,
+    });
+  },
+
+  resetPassword(token: string, password: string): Promise<void> {
+    return apiRequest<void>('/api/auth/reset-password', {
+      method: 'POST',
+      body: { token, password },
+      auth: false,
+      skipUnauthorizedHandler: true,
+    });
+  },
+
   changePassword(request: ChangePasswordRequest): Promise<void> {
     return apiRequest<void>('/api/auth/change-password', {
       method: 'POST',

@@ -2,11 +2,15 @@
 package com.library.management.controller;
 
 import com.library.management.dto.ChangePasswordRequest;
+import com.library.management.dto.CompletePasswordResetRequest;
+import com.library.management.dto.ForgotPasswordRequest;
 import com.library.management.dto.LoginRequest;
 import com.library.management.dto.LoginResponse;
 import com.library.management.service.AccountService;
 import com.library.management.service.JwtService;
 import com.library.management.service.LoginLimits;
+import com.library.management.service.PasswordResetLimits;
+import com.library.management.service.PasswordResetService;
 import com.library.management.util.PasswordPolicy;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,17 +37,23 @@ public class AuthController {
     private final JwtService jwtService;
     private final AccountService accountService;
     private final LoginLimits limits;
+    private final PasswordResetService passwordResetService;
+    private final PasswordResetLimits passwordResetLimits;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             JwtService jwtService,
             AccountService accountService,
-            LoginLimits limits
+            LoginLimits limits,
+            PasswordResetService passwordResetService,
+            PasswordResetLimits passwordResetLimits
     ) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.accountService = accountService;
         this.limits = limits;
+        this.passwordResetService = passwordResetService;
+        this.passwordResetLimits = passwordResetLimits;
     }
 
     @PostMapping("/login")
@@ -79,6 +89,25 @@ public class AuthController {
                 "Invalid email or password"
             );
         }
+    }
+
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest http
+    ) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        passwordResetLimits.checkForgot(http.getRemoteAddr(), email);
+        passwordResetService.request(email);
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(
+            @Valid @RequestBody CompletePasswordResetRequest request, HttpServletRequest http
+    ) {
+        passwordResetLimits.checkReset(http.getRemoteAddr());
+        passwordResetService.reset(request.token(), request.password());
     }
 
     @PostMapping("/change-password")

@@ -67,10 +67,10 @@ export function OverviewPage({ books, activeLoans, overdueLoans, members, active
       <div className="overview-section-header"><h3 id="collection-heading">From the collection</h3><span className="text-secondary">{loadingBooks ? 'Loading…' : booksError ? 'Unavailable' : `${books.length} catalog titles`}</span></div>
       {loadingBooks && !books.length ? <TableSkeleton rows={3} label="Loading the collection" /> : !books.length && !booksError ? <EmptyState flat icon={<BookOpen size={22} />} title="The collection is being prepared" description="Books will appear here when they are added to the library." /> : <div className="recent-books">
         {books.slice(0, 6).map(book => <article className="recent-book" key={book.id}>
-          <div className="highlight-cover-thumb" aria-hidden="true"><BookCoverImage book={book} width={64} height={96} loading="lazy" className="highlight-cover-img" /></div>
-          <div><h4 className="highlight-title">{book.title}</h4><p className="queue-row-sub">{book.author}</p>
-            <p className="queue-row-sub">{book.available ? 'Available to borrow' : book.reservedForPickup ? 'Reserved for pickup' : 'Currently unavailable'}</p>
-            <button className="btn btn-ghost btn-sm" aria-label={`Details: ${book.title}`} onClick={() => onInspectBook(book.id)}>Details <ArrowRight size={14} aria-hidden="true" /></button>
+          <div className="highlight-cover-thumb" aria-hidden="true"><BookCoverImage book={book} width={68} height={102} loading="lazy" className="highlight-cover-img" /></div>
+          <div className="recent-book-meta"><h4 className="highlight-title">{book.title}</h4><p className="queue-row-sub">{book.author}</p>
+            <p className="queue-row-status" data-available={book.available ? 'true' : undefined}>{book.available ? 'Available to borrow' : book.reservedForPickup ? 'Reserved for pickup' : 'Currently unavailable'}</p>
+            <button className="btn btn-ghost btn-sm recent-book-details" aria-label={`Details: ${book.title}`} onClick={() => onInspectBook(book.id)}>Details <ArrowRight size={14} aria-hidden="true" /></button>
           </div>
         </article>)}
       </div>}
@@ -89,7 +89,7 @@ export function OverviewPage({ books, activeLoans, overdueLoans, members, active
     <dl className="operational-summary" aria-label="Library metrics" aria-busy={loadingBooks || loadingStaff}>
       <div><dt>Available copies</dt><dd>{inventoryPending ? '—' : inventory.available ?? '—'}</dd><small>{inventoryPending ? 'Inventory unavailable' : inventory.total === null ? 'Copy counts unavailable' : `of ${inventory.total} physical copies`}</small></div>
       <div><dt>Active loans</dt><dd>{displayStaff(activeLoans.length)}</dd><small>Currently checked out</small></div>
-      <div><dt>Overdue loans</dt><dd className={overdueLoans.length ? 'attention-number' : undefined}>{displayStaff(overdueLoans.length)}</dd><small>Return follow-up needed</small></div>
+      <div data-attention={!staffPending && overdueLoans.length > 0 ? 'true' : undefined}><dt>Overdue loans</dt><dd className={overdueLoans.length ? 'attention-number' : undefined}>{displayStaff(overdueLoans.length)}</dd><small>Return follow-up needed</small></div>
       <div><dt>Ready for pickup</dt><dd>{displayStaff(readyHolds.length)}</dd><small>{staffPending ? 'Reservations unavailable' : `${activeHolds.length} total reservations`}</small></div>
     </dl>
     <div className="two-col-grid">
@@ -113,6 +113,13 @@ export function OverviewPage({ books, activeLoans, overdueLoans, members, active
         </section>
         <section className="overview-section" aria-labelledby="collection-summary-heading">
           <div className="overview-section-header"><h3 id="collection-summary-heading">Collection inventory</h3></div>
+          {!inventoryPending && inventory.total !== null && inventory.total > 0 ? (
+            <div className="inventory-meter" aria-hidden="true">
+              {inventory.available ? <span className="inventory-meter-seg inventory-meter-available" style={{ flexGrow: inventory.available }} /> : null}
+              {inventory.loaned ? <span className="inventory-meter-seg inventory-meter-loaned" style={{ flexGrow: inventory.loaned }} /> : null}
+              {inventory.onHold ? <span className="inventory-meter-seg inventory-meter-hold" style={{ flexGrow: inventory.onHold }} /> : null}
+            </div>
+          ) : null}
           <dl className="detail-stats"><div><dt>Catalog titles</dt><dd>{inventoryPending ? '—' : books.length}</dd></div><div><dt>Copies on loan</dt><dd>{inventoryPending ? '—' : inventory.loaned ?? '—'}</dd></div><div><dt>Copies reserved</dt><dd>{inventoryPending ? '—' : inventory.onHold ?? '—'}</dd></div></dl>
           <div className="row-actions section-actions"><button className="btn btn-secondary btn-sm" onClick={onOpenAddBook}><Plus size={14} aria-hidden="true" /> Add book</button><button className="btn btn-ghost btn-sm" onClick={onOpenRegisterMember}><UserPlus size={14} aria-hidden="true" /> Register member</button></div>
         </section>

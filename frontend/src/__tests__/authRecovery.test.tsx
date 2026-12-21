@@ -150,3 +150,11 @@ it('cannot reestablish a session when a login response arrives after logout', as
   expect(localStorage.getItem(key)).toBeNull();
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+it('opens the sign-in modal in forgot mode when loaded with ?auth=forgot', async () => {
+  window.history.replaceState(null, '', '/?auth=forgot#bookshelf');
+  await mount();
+  expect(auth.signInModalOpen).toBe(true);
+  expect(auth.signInMode).toBe('forgot');
+  expect(window.location.search).toBe('');
+});
