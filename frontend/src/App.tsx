@@ -117,6 +117,7 @@ function LibraryWorkspace() {
   // Complete library data; BooksPage derives its own filtered catalog view.
   const [books, setBooks] = useState<Book[]>([]);
   const [bookSearch, setBookSearch] = useState('');
+  const [bookCategory, setBookCategory] = useState('all');
   const [loadingBooks, setLoadingBooks] = useState(true);
   const [booksError, setBooksError] = useState<string | null>(null);
 
@@ -689,6 +690,11 @@ function LibraryWorkspace() {
               booksError={booksError}
               onRetryBooks={() => void fetchBooks()}
               onNavigate={setActiveTab}
+              onSearchCatalog={(query, category) => {
+                setBookSearch(query);
+                setBookCategory(category ?? 'all');
+                setActiveTab('books');
+              }}
               onInspectBook={setInspectBookId}
               onOpenAddBook={handleOpenAddBook}
               onOpenBorrowBook={() => handleOpenBorrow()}
@@ -710,6 +716,8 @@ function LibraryWorkspace() {
               myActiveHolds={bookshelf?.activeHolds ?? []}
               searchQuery={bookSearch}
               onSearchChange={setBookSearch}
+              selectedCategory={bookCategory}
+              onCategoryChange={setBookCategory}
               searchInputRef={booksSearchInputRef}
               loading={loadingBooks}
               errorMsg={booksError}

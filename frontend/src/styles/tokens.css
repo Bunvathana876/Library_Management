@@ -1,8 +1,8 @@
-/* Athenaeum: archival cotton paper, forest ink, linen cloth, and terracotta. */
+/* Athenaeum: warm sandstone editorial hero, crisp white reading room, coral nav accents, and deep forest ink. */
 :root {
   color-scheme: light;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --space-1: 4px;
@@ -22,19 +22,19 @@
   --text-md: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.5rem;
-  --text-display: clamp(1.875rem, 2.5vw, 2.375rem);
+  --text-display: clamp(1.75rem, 2.4vw, 2.25rem);
 
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-card: 12px;
-  --radius-pill: 6px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-card: 14px;
+  --radius-pill: 999px;
 
-  --sidebar-width: 248px;
+  --sidebar-width: 236px;
   --topbar-height: 68px;
   --bottom-nav-height: 64px;
-  --content-max-width: 1480px;
+  --content-max-width: 1440px;
 
   --duration-fast: 140ms;
   --duration-normal: 200ms;
@@ -44,52 +44,62 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --bg-canvas: #faf8f1;
+  --bg-canvas: #ffffff;
   --bg-surface: #ffffff;
-  --bg-surface-muted: #f2efe6;
-  --bg-surface-hover: #eae5d8;
-  --border-subtle: #e0dacb;
-  --border-strong: #b4ad9c;
+  --bg-surface-muted: #f5f5f3;
+  --bg-surface-hover: #ecebe6;
+  --hero-sand: #eae5da;
+  --hero-sand-deep: #ddd6c5;
+  --pedestal-bg: #f5f5f3;
+  --border-subtle: #eceae4;
+  --border-strong: #d4d0c5;
 
-  --text-primary: #1c2e26;
-  --text-secondary: #4e5d54;
-  --text-muted: #627067;
+  --text-primary: #15181c;
+  --text-secondary: #5c6168;
+  --text-muted: #8e9299;
 
-  --accent: #9a3f20;
-  --accent-hover: #7d3117;
+  --accent: #153e36;
+  --accent-hover: #0e2e27;
   --accent-text: #ffffff;
-  --accent-soft: #f7eae3;
-  --accent-ring: rgb(154 63 32 / 0.28);
+  --accent-soft: #e6f0ed;
+  --accent-ring: rgb(21 62 54 / 0.24);
+  --focus-ring: var(--accent);
 
-  --success: #235c39;
-  --success-soft: #eaf3ec;
-  --success-border: #b6d1be;
-  --warning: #844e0c;
-  --warning-soft: #fbf0dc;
-  --warning-border: #dec698;
-  --danger: #a2302a;
-  --danger-solid: #a2302a;
-  --danger-soft: #fcedea;
-  --danger-border: #e5b7b0;
-  --info: #2d5575;
-  --info-soft: #ebf1f6;
-  --info-border: #b9cde0;
+  --nav-coral: #ee6748;
+  --nav-coral-hover: #dc5435;
+  --nav-coral-soft: #fdece8;
+  --nav-icon-bg: #f3f3f1;
 
-  --backdrop-scrim: rgb(22 28 24 / 0.46);
-  --shadow-sm: 0 1px 2px rgb(28 46 38 / 0.05);
-  --shadow-md: 0 6px 18px rgb(28 46 38 / 0.07);
-  --shadow-lg: 0 18px 44px rgb(28 46 38 / 0.14);
+  --success: #1f6b47;
+  --success-soft: #e8f4ee;
+  --success-border: #b6d8c5;
+  --warning: #8f530a;
+  --warning-soft: #fdf2dc;
+  --warning-border: #e4ca96;
+  --danger: #b5342d;
+  --danger-solid: #ee6748;
+  --danger-soft: #fdece9;
+  --danger-border: #ebbab2;
+  --info: #28577b;
+  --info-soft: #eaf1f7;
+  --info-border: #b6cee2;
+
+  --backdrop-scrim: rgb(20 22 24 / 0.44);
+  --shadow-sm: 0 2px 6px rgb(20 22 24 / 0.04);
+  --shadow-md: 0 10px 28px rgb(20 22 24 / 0.07);
+  --shadow-lg: 0 22px 48px rgb(20 22 24 / 0.14);
+  --shadow-book: 0 18px 34px -10px rgb(25 22 18 / 0.26);
   --scrollbar-track: var(--bg-canvas);
-  --scrollbar-thumb: #c4beae;
+  --scrollbar-thumb: #d1cdc2;
 
   --catalog-search-band: var(--bg-surface);
-  --sidebar-bg: #f4f0e6;
-  --sidebar-border: #e0dacb;
+  --sidebar-bg: #ffffff;
+  --sidebar-border: #f1efe9;
   --sidebar-text: var(--text-primary);
-  --sidebar-text-secondary: var(--text-secondary);
-  --sidebar-text-muted: var(--text-muted);
-  --sidebar-hover-bg: #ebe6d9;
-  --sidebar-active-bg: #efe3da;
+  --sidebar-text-secondary: #7c8088;
+  --sidebar-text-muted: #a4a7ae;
+  --sidebar-hover-bg: #f7f6f2;
+  --sidebar-active-bg: transparent;
 
   --card-bg: var(--bg-surface);
   --card-border: var(--border-subtle);
@@ -117,22 +127,30 @@
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
   --catalog-search-band: var(--bg-surface);
-  --bg-canvas: #161513;
-  --bg-surface: #1d1b18;
-  --bg-surface-muted: #26231f;
-  --bg-surface-hover: #302c27;
-  --border-subtle: #2e2a25;
-  --border-strong: #635c53;
+  --bg-canvas: #131311;
+  --bg-surface: #1b1a17;
+  --bg-surface-muted: #24221e;
+  --bg-surface-hover: #2d2b26;
+  --hero-sand: #211f1a;
+  --hero-sand-deep: #2b2821;
+  --pedestal-bg: #22201c;
+  --border-subtle: #2c2924;
+  --border-strong: #4a453c;
 
-  --text-primary: #f2ede4;
-  --text-secondary: #b8b1a5;
-  --text-muted: #938c80;
+  --text-primary: #f4f1ea;
+  --text-secondary: #b6b1a6;
+  --text-muted: #8a857b;
 
-  --accent: #d97a54;
-  --accent-hover: #e6906d;
-  --accent-text: #16120f;
-  --accent-soft: #31231c;
-  --accent-ring: rgb(217 122 84 / 0.36);
+  --accent: #318572;
+  --accent-hover: #3ea089;
+  --accent-text: #ffffff;
+  --accent-soft: #1b312b;
+  --accent-ring: rgb(49 133 114 / 0.36);
+
+  --nav-coral: #f07456;
+  --nav-coral-hover: #f5886d;
+  --nav-coral-soft: #36221c;
+  --nav-icon-bg: #262420;
 
   --success: #5cc991;
   --success-soft: #1b2d23;
@@ -141,7 +159,7 @@
   --warning-soft: #2e2618;
   --warning-border: #614e2c;
   --danger: #ef8a7e;
-  --danger-solid: #c24136;
+  --danger-solid: #ef6f55;
   --danger-soft: #331e1c;
   --danger-border: #6e3b36;
   --info: #89b8dc;
@@ -149,12 +167,15 @@
   --info-border: #3a546b;
 
   --backdrop-scrim: rgb(8 7 6 / 0.72);
-  --sidebar-bg: #11100f;
-  --sidebar-border: #2c2823;
+  --sidebar-bg: #161513;
+  --sidebar-border: #26231e;
+  --sidebar-text-secondary: #a29d93;
+  --sidebar-text-muted: #767168;
   --sidebar-hover-bg: #22201c;
-  --sidebar-active-bg: #2b231e;
-  --scrollbar-thumb: #4b453e;
+  --sidebar-active-bg: transparent;
+  --scrollbar-thumb: #464139;
   --shadow-sm: none;
-  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.34);
-  --shadow-lg: 0 20px 52px rgb(0 0 0 / 0.52);
+  --shadow-md: 0 10px 28px rgb(0 0 0 / 0.36);
+  --shadow-lg: 0 22px 52px rgb(0 0 0 / 0.54);
+  --shadow-book: 0 18px 34px -10px rgb(0 0 0 / 0.52);
 }

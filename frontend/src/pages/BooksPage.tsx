@@ -27,6 +27,8 @@ interface BooksPageProps {
   myActiveHolds?: HoldResponse[];
   searchQuery: string;
   onSearchChange: (value: string) => void;
+  selectedCategory?: string;
+  onCategoryChange?: (value: string) => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   loading: boolean;
   errorMsg: string | null;
@@ -66,6 +68,8 @@ export function BooksPage({
   myActiveHolds = [],
   searchQuery,
   onSearchChange,
+  selectedCategory: controlledCategory,
+  onCategoryChange,
   searchInputRef,
   loading,
   errorMsg,
@@ -87,7 +91,12 @@ export function BooksPage({
   const sortSelectId = useId();
 
   const [availability, setAvailability] = useState<AvailabilityFilter>('all');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [internalCategory, setInternalCategory] = useState<string>('all');
+  const selectedCategory = controlledCategory ?? internalCategory;
+  const setSelectedCategory = (next: string) => {
+    setInternalCategory(next);
+    onCategoryChange?.(next);
+  };
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('title-asc');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
@@ -258,51 +267,100 @@ export function BooksPage({
         {statusAnnouncement}
       </p>
 
-      <section className="page-intro" aria-label="Library catalog summary">
-        <div>
-          <div className="eyebrow">The collection</div>
-          <h2>Find your next read.</h2>
-          <p>{loading && books.length === 0 ? 'Loading the collection…' : errorMsg && books.length === 0 ? 'The collection is temporarily unavailable.' : `${totalBooks} titles to explore · ${availableCount} with copies available to borrow`}</p>
-        </div>
-      </section>
-
-      {isStaff && onReviewSuggestions && (
-        <div><button className="btn btn-secondary btn-sm" onClick={onReviewSuggestions}>Reader suggestions</button></div>
-      )}
-
-      {/* Search & Filter Toolbar */}
-      <section className="catalog-toolbar" aria-label="Catalog search and filters">
-        <div className="catalog-search-wrap">
-          <Search size={16} className="catalog-search-icon" aria-hidden="true" />
-          <input
-            ref={searchInputRef}
-            type="search"
-            className="input-control catalog-search-input"
-            enterKeyHint="search"
-            aria-label="Search books by title, author, publisher, ISBN, or catalog ID"
-            placeholder="Search by title, author or ISBN"
-            value={searchQuery}
-            onChange={(e) => {
-              onSearchChange(e.target.value);
-              setCurrentPage(1);
-            }}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              className="catalog-search-clear"
-              onClick={() => {
-                onSearchChange('');
-                setCurrentPage(1);
-              }}
-              aria-label="Clear search query"
-            >
-              <X size={15} aria-hidden="true" />
+      <section className="discover-hero-band discover-hero-band--compact" aria-label="Library catalog summary and search">
+        <div className="discover-hero-header">
+          <div>
+            <h2 className="discover-hero-title">Find your next read.</h2>
+            <p className="discover-hero-sub">
+              {loading && books.length === 0
+                ? 'Loading the collection…'
+                : errorMsg && books.length === 0
+                  ? 'The collection is temporarily unavailable.'
+                  : `${totalBooks} titles to explore · ${availableCount} with copies available to borrow`}
+            </p>
+          </div>
+          {isStaff && onReviewSuggestions ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onReviewSuggestions}>
+              Reader suggestions
             </button>
           ) : null}
         </div>
 
-        <div className="catalog-toolbar-controls">
+        {/* Floating White Pill Search Bar matching the reference Discover header */}
+        <form
+          className="discover-search-bar discover-search-bar--wide"
+          role="search"
+          aria-label="Catalog search and filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setCurrentPage(1);
+          }}
+        >
+          <div className="discover-search-cat-wrap">
+            <label htmlFor={categorySelectId} className="visually-hidden">
+              Filter by category
+            </label>
+            <select
+              id={categorySelectId}
+              name="catalog-category"
+              className="discover-search-cat catalog-select-category"
+              value={selectedCategory}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedCategory(next);
+                setCurrentPage(1);
+                setStatusAnnouncement(
+                  next === 'all'
+                    ? 'Showing all categories.'
+                    : `Filtered catalog category to ${next}.`,
+                );
+              }}
+            >
+              <option value="all">All Categories</option>
+              {availableCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="discover-search-input-wrap">
+            <Search size={16} aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              className="discover-search-input"
+              enterKeyHint="search"
+              aria-label="Search books by title, author, publisher, ISBN, or catalog ID"
+              placeholder="Find the book you like..."
+              value={searchQuery}
+              onChange={(e) => {
+                onSearchChange(e.target.value);
+                setCurrentPage(1);
+              }}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                className="discover-search-clear"
+                onClick={() => {
+                  onSearchChange('');
+                  setCurrentPage(1);
+                }}
+                aria-label="Clear search query"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          <button type="submit" className="discover-search-submit">
+            Search
+          </button>
+        </form>
+
+        <div className="discover-filter-row">
           <div className="catalog-select-wrap">
             <label htmlFor={statusSelectId} className="visually-hidden">
               Filter by status
@@ -322,35 +380,6 @@ export function BooksPage({
               <option value="all">All availability</option>
               <option value="available">Available</option>
               <option value="borrowed">Unavailable</option>
-            </select>
-          </div>
-
-          <div className="catalog-select-wrap">
-            <label htmlFor={categorySelectId} className="visually-hidden">
-              Filter by category
-            </label>
-            <select
-              id={categorySelectId}
-              name="catalog-category"
-              className="catalog-select catalog-select-category"
-              value={selectedCategory}
-              onChange={(e) => {
-                const next = e.target.value;
-                setSelectedCategory(next);
-                setCurrentPage(1);
-                setStatusAnnouncement(
-                  next === 'all'
-                    ? 'Showing all categories.'
-                    : `Filtered catalog category to ${next}.`,
-                );
-              }}
-            >
-              <option value="all">All Categories</option>
-              {availableCategories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
             </select>
           </div>
 
