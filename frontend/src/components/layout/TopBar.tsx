@@ -1,4 +1,15 @@
-import { Camera, LogIn, Menu, Moon, Plus, Repeat, Search, Sun, UserPlus } from 'lucide-react';
+import {
+  Camera,
+  ChevronDown,
+  LogIn,
+  Menu,
+  Moon,
+  Plus,
+  Repeat,
+  Search,
+  Sun,
+  UserPlus,
+} from 'lucide-react';
 import { NotificationBell } from '@/components/ui/NotificationBell';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -25,7 +36,7 @@ interface TopBarProps {
 
 const PAGE_TITLES: Record<NavTab, { title: string; subtitle: string }> = {
   overview: {
-    title: 'Library Overview',
+    title: 'Discover',
     subtitle: 'Collection inventory, circulation status, and quick actions',
   },
   books: {
@@ -50,6 +61,15 @@ const PAGE_TITLES: Record<NavTab, { title: string; subtitle: string }> = {
   },
 };
 
+function displayUserLabel(email: string): string {
+  const local = email.split('@')[0] ?? email;
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
 export function TopBar({
   activeTab,
   mobileMenuOpen,
@@ -67,12 +87,16 @@ export function TopBar({
   onMarkAllNotificationsRead,
   onNavigateBookshelf,
 }: TopBarProps) {
-  const { isAuthenticated, isStaff, openSignInModal, openRegisterModal } = useAuth();
+  const { user, isAuthenticated, isStaff, openSignInModal, openRegisterModal } = useAuth();
   const { renderedScheme, toggleTheme } = useTheme();
   const meta = PAGE_TITLES[activeTab];
+  const headingText = activeTab === 'overview' && isStaff ? 'Library Overview' : meta.title;
 
   const themeToggleLabel =
     renderedScheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+
+  const friendlyName = user?.email ? displayUserLabel(user.email) : '';
+  const avatarInitial = friendlyName.charAt(0).toUpperCase() || 'A';
 
   return (
     <header className="topbar">
@@ -88,22 +112,24 @@ export function TopBar({
           <Menu size={18} aria-hidden="true" />
         </button>
         <div>
-          <h1 className="topbar-title">{meta.title}</h1>
+          <h1 className="topbar-title">{headingText}</h1>
         </div>
       </div>
 
       <div className="topbar-actions">
-        {activeTab !== 'books' ? <button
-          type="button"
-          className="quick-search-trigger"
-          onClick={onQuickSearch}
-          aria-label="Jump to catalog search (press slash)"
-          title="Jump to catalog search (/)"
-        >
-          <Search size={15} aria-hidden="true" />
-          <span className="quick-search-label">Search catalog</span>
-          <kbd className="kbd-hint">/</kbd>
-        </button> : null}
+        {activeTab !== 'books' && activeTab !== 'overview' ? (
+          <button
+            type="button"
+            className="quick-search-trigger"
+            onClick={onQuickSearch}
+            aria-label="Jump to catalog search (press slash)"
+            title="Jump to catalog search (/)"
+          >
+            <Search size={15} aria-hidden="true" />
+            <span className="quick-search-label">Search catalog</span>
+            <kbd className="kbd-hint">/</kbd>
+          </button>
+        ) : null}
 
         {isStaff && activeTab === 'books' ? (
           <button type="button" className="btn btn-primary btn-sm" onClick={onOpenAddBook}>
@@ -115,7 +141,12 @@ export function TopBar({
         {isStaff && activeTab === 'loans' ? (
           <>
             {onOpenScanner ? (
-              <button type="button" className="btn btn-secondary btn-sm topbar-scan" aria-label="Scan checkout" onClick={onOpenScanner}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm topbar-scan"
+                aria-label="Scan checkout"
+                onClick={onOpenScanner}
+              >
                 <Camera size={16} aria-hidden="true" />
                 <span>Scan</span>
               </button>
@@ -145,17 +176,38 @@ export function TopBar({
               <span>Sign In</span>
             </button>
           </>
-        ) : onRefreshNotifications && onMarkNotificationRead && onMarkAllNotificationsRead && onNavigateBookshelf ? (
-          <NotificationBell
-            unreadCount={unreadNotificationCount}
-            items={notifications}
-            loading={loadingNotifications}
-            onRefresh={onRefreshNotifications}
-            onMarkRead={onMarkNotificationRead}
-            onMarkAllRead={onMarkAllNotificationsRead}
-            onNavigateToShelf={onNavigateBookshelf}
-          />
-        ) : null}
+        ) : (
+          <>
+            {user && onNavigateBookshelf ? (
+              <button
+                type="button"
+                className="topbar-user-chip"
+                onClick={onNavigateBookshelf}
+                title={user.email}
+              >
+                <span className="topbar-avatar" aria-hidden="true">
+                  {avatarInitial}
+                </span>
+                <span className="topbar-user-name">{friendlyName}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+            ) : null}
+            {onRefreshNotifications &&
+            onMarkNotificationRead &&
+            onMarkAllNotificationsRead &&
+            onNavigateBookshelf ? (
+              <NotificationBell
+                unreadCount={unreadNotificationCount}
+                items={notifications}
+                loading={loadingNotifications}
+                onRefresh={onRefreshNotifications}
+                onMarkRead={onMarkNotificationRead}
+                onMarkAllRead={onMarkAllNotificationsRead}
+                onNavigateToShelf={onNavigateBookshelf}
+              />
+            ) : null}
+          </>
+        )}
 
         <button
           type="button"

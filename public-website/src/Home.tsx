@@ -30,7 +30,16 @@ export function Photograph({
 }
 export function Home() {
   const catalog = useCatalog<Book[]>(booksPath());
-  const featured = catalog.result?.data && latestAccessions(catalog.result.data)[0];
+  const newest = catalog.result?.data ? latestAccessions(catalog.result.data) : [];
+  const featured = newest[0];
+  const categoryShelves = Array.from(
+    newest.reduce((map, book) => {
+      const cat = book.category?.trim();
+      if (cat && !map.has(cat)) map.set(cat, book);
+      return map;
+    }, new Map<string, Book>()),
+  ).slice(0, 4);
+
   return (
     <>
       <section className="edition">
@@ -59,6 +68,33 @@ export function Home() {
       <div className="shelf-wrap">
         <FeaturedShelf {...catalog} />
       </div>
+      {categoryShelves.length > 0 && (
+        <section className="home-categories" aria-labelledby="home-category-heading">
+          <header className="catalog-mast">
+            <h2 id="home-category-heading">Book Category</h2>
+            <Link to="/discover">
+              All categories <span aria-hidden="true">›</span>
+            </Link>
+          </header>
+          <ul className="home-cat-grid">
+            {categoryShelves.map(([name, sample]) => (
+              <li key={name}>
+                <Link
+                  className="home-cat-card"
+                  to={`/discover?category=${encodeURIComponent(name)}`}
+                >
+                  <span className="home-cat-stage" aria-hidden="true">
+                    <span className="home-cat-book">
+                      <Cover book={sample} />
+                    </span>
+                  </span>
+                  <span className="home-cat-name">{name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="reader-guide">
         <div>
           <h2>At the library</h2>

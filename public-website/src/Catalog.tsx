@@ -31,50 +31,52 @@ export function Discover() {
   }
   return (
     <section className="catalog-page discovery">
-      <header className="catalog-intro">
-        <h1>Discover books</h1>
-        <p>Search the collection by title, author or subject.</p>
-      </header>
-      <form
-        role="search"
-        className="catalog-search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          const query = new URLSearchParams();
-          for (const field of ["search", "category"]) {
-            const value = String(form.get(field) || "").trim();
-            if (value) query.set(field, value);
-          }
-          setParams(query);
-        }}
-      >
-        <label>
-          Search the catalog
-          <input
-            ref={searchField}
-            type="search"
-            name="search"
-            defaultValue={search}
-            placeholder="Title, author or ISBN"
-          />
-        </label>
-        <label>
-          Subject
-          <select ref={subjectField} name="category" defaultValue={category}>
-            <option value="">All subjects</option>
-            {Array.from(
-              new Set([
-                ...(categories.result?.data || []),
-                ...(category ? [category] : []),
-              ]),
-            ).map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        <button type="submit">Search books</button>
-      </form>
+      <div className="discover-band">
+        <header className="catalog-intro">
+          <h1>Discover books</h1>
+          <p>Search the collection by title, author or subject.</p>
+        </header>
+        <form
+          role="search"
+          className="catalog-search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const query = new URLSearchParams();
+            for (const field of ["search", "category"]) {
+              const value = String(form.get(field) || "").trim();
+              if (value) query.set(field, value);
+            }
+            setParams(query);
+          }}
+        >
+          <label>
+            Search the catalog
+            <input
+              ref={searchField}
+              type="search"
+              name="search"
+              defaultValue={search}
+              placeholder="Find the book you like..."
+            />
+          </label>
+          <label>
+            Subject
+            <select ref={subjectField} name="category" defaultValue={category}>
+              <option value="">All Categories</option>
+              {Array.from(
+                new Set([
+                  ...(categories.result?.data || []),
+                  ...(category ? [category] : []),
+                ]),
+              ).map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit">Search books</button>
+        </form>
+      </div>
       <div className="catalog-results">
         {categories.result && !categories.result.data && (
           <Feedback failed retry={categories.retry} noun="subjects" />

@@ -46,7 +46,7 @@
 .info-split,
 .info-steps li,
 .info-faq details {
-  border-top: 1px solid #b9b3a6;
+  border-top: 1px solid var(--rule);
 }
 .info-split {
   padding: clamp(18px, 2.8vw, 38px) 0;
@@ -71,7 +71,8 @@
 .info-steps li::before {
   content: counter(sequence, decimal-leading-zero);
   font-variant-numeric: tabular-nums;
-  color: #91462e;
+  font-weight: 700;
+  color: var(--rust);
 }
 .info-steps li a {
   grid-column: 3;
@@ -93,7 +94,7 @@
   color: var(--rust);
 }
 .info-faq summary::marker {
-  color: #91462e;
+  color: var(--rust);
 }
 .info-faq p {
   margin: 0 0 22px;
@@ -183,9 +184,9 @@
 .missing {
   padding-inline: clamp(20px, 4vw, 64px);
   margin-block: clamp(24px, 5vw, 64px);
-  border-left: 3px solid var(--rust);
-  border-radius: 0 10px 10px 0;
-  background: #f2efe5;
+  border-left: 4px solid var(--rust);
+  border-radius: 0 20px 20px 0;
+  background: var(--sand);
 }
 .info-help .under {
   margin: 0;

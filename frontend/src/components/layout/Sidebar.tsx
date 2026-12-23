@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import {
   BookmarkCheck,
   BookOpen,
+  Compass,
   KeyRound,
-  LayoutDashboard,
   LogIn,
   LogOut,
   Repeat,
@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { formatRoleLabel, getPrimaryRole } from '@/utils/roles';
-import { BrandMark } from '@/components/ui/BrandMark';
 
 export type NavTab = 'overview' | 'books' | 'bookshelf' | 'loans' | 'members' | 'admin';
 
@@ -35,7 +34,7 @@ interface SidebarProps {
 interface NavEntry {
   id: NavTab;
   label: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof Compass;
   count?: number | null;
   badgeTone?: 'danger';
 }
@@ -88,11 +87,12 @@ export function Sidebar({
 
   const primaryRole = getPrimaryRole(user?.roles);
 
-  const navSections: Array<{ title: string; items: NavEntry[] }> = [
+  const navSections: Array<{ title: string; key: 'menu' | 'circulation' | 'admin'; items: NavEntry[] }> = [
     {
-      title: 'Discover',
+      title: 'Menu',
+      key: 'menu',
       items: [
-        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+        { id: 'overview', label: isStaff ? 'Overview' : 'Discover', icon: Compass },
         { id: 'books', label: 'Books Catalog', icon: BookOpen, count: counts.books },
         {
           id: 'bookshelf',
@@ -103,7 +103,8 @@ export function Sidebar({
       ],
     },
     {
-      title: 'Circulation desk',
+      title: 'Circulation',
+      key: 'circulation',
       items: [
         {
           id: 'loans',
@@ -121,7 +122,8 @@ export function Sidebar({
       ],
     },
     {
-      title: 'Administration',
+      title: 'Admin',
+      key: 'admin',
       items: [
         {
           id: 'admin',
@@ -157,10 +159,8 @@ export function Sidebar({
         <div className="sidebar-top">
           <div className="brand-block">
             <div className="brand-identity">
-              <BrandMark size={30} />
               <div>
                 <div className="brand-name">Athenaeum</div>
-                <div className="brand-tagline">Library & reading room</div>
               </div>
             </div>
             <button
@@ -174,41 +174,85 @@ export function Sidebar({
           </div>
 
           <nav aria-label="Workspace sections">
-            {navSections.filter(section => section.title === 'Discover' || (section.title === 'Circulation desk' && isStaff) || (section.title === 'Administration' && isAdmin)).map((section) => (
-              <div key={section.title}>
-                <div className="nav-section-label">{section.title}</div>
-                <ul className="nav-list">
-                  {section.items.map((item) => {
-                    const Icon = item.icon;
-                    const isCurrent = activeTab === item.id;
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className="nav-item-btn"
-                          aria-current={isCurrent ? 'page' : undefined}
-                          onClick={() => handleSelect(item.id)}
-                        >
-                          <span className="nav-item-left">
-                            <Icon size={18} aria-hidden="true" />
-                            <span>{item.label}</span>
-                          </span>
-                          {item.count !== undefined && item.count !== null ? (
-                            <span
-                              className="nav-count"
-                              data-tone={item.badgeTone}
-                            >
-                              {item.count}
+            {navSections
+              .filter(
+                (section) =>
+                  section.key === 'menu' ||
+                  (section.key === 'circulation' && isStaff) ||
+                  (section.key === 'admin' && isAdmin),
+              )
+              .map((section) => (
+                <div key={section.key}>
+                  <div className="nav-section-label">{section.title}</div>
+                  <ul className="nav-list">
+                    {section.items.map((item) => {
+                      const Icon = item.icon;
+                      const isCurrent = activeTab === item.id;
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="nav-item-btn"
+                            aria-current={isCurrent ? 'page' : undefined}
+                            onClick={() => handleSelect(item.id)}
+                          >
+                            <span className="nav-item-left">
+                              <span className="nav-icon-circle" aria-hidden="true">
+                                <Icon size={15} />
+                              </span>
+                              <span>{item.label}</span>
                             </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
+                            {item.count !== undefined && item.count !== null ? (
+                              <span className="nav-count" data-tone={item.badgeTone}>
+                                {item.count}
+                              </span>
+                            ) : null}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
           </nav>
+
+          <div className="sidebar-divider" aria-hidden="true" />
+
+          <div className="sidebar-utility-list">
+            {isAuthenticated && user ? (
+              <>
+                {onOpenChangePassword ? (
+                  <button
+                    type="button"
+                    className="sidebar-utility-btn"
+                    onClick={() => {
+                      onOpenChangePassword();
+                      onCloseMobile();
+                    }}
+                    title="Change password"
+                  >
+                    <span className="nav-icon-circle" aria-hidden="true">
+                      <KeyRound size={14} />
+                    </span>
+                    <span>Password</span>
+                  </button>
+                ) : null}
+                <button type="button" className="sidebar-utility-btn" onClick={logout}>
+                  <span className="nav-icon-circle" aria-hidden="true">
+                    <LogOut size={14} />
+                  </span>
+                  <span>Sign Out</span>
+                </button>
+              </>
+            ) : (
+              <button type="button" className="sidebar-utility-btn" onClick={openSignInModal}>
+                <span className="nav-icon-circle" aria-hidden="true">
+                  <LogIn size={14} />
+                </span>
+                <span>Sign In</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="sidebar-spacer" aria-hidden="true" />
@@ -216,50 +260,34 @@ export function Sidebar({
         <div className="sidebar-footer">
           {isAuthenticated && user ? (
             <div className="sidebar-user-compact">
-              <div className="sidebar-user-row">
-                <div className="user-panel-email" title={user.email}>
-                  {user.email}
-                </div>
+              <div className="user-panel-email" title={user.email}>
+                {user.email}
               </div>
-              <div className="sidebar-user-row">
-                <span className="sidebar-user-meta">
-                  {formatRoleLabel(primaryRole)}
-                </span>
-                <div className="sidebar-footer-actions">
-                  {onOpenChangePassword ? (
-                    <button
-                      type="button"
-                      className="sidebar-auth-link"
-                      onClick={() => {
-                        onOpenChangePassword();
-                        onCloseMobile();
-                      }}
-                      title="Change password"
-                    >
-                      <KeyRound size={13} aria-hidden="true" />
-                      <span>Password</span>
-                    </button>
-                  ) : null}
-                  <button type="button" className="sidebar-auth-link" onClick={logout}>
-                    <LogOut size={14} aria-hidden="true" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              </div>
+              <span className="sidebar-user-meta">{formatRoleLabel(primaryRole)}</span>
             </div>
-          ) : (
-            <div className="sidebar-auth-bar">
-              <span className="sidebar-guest-label">Guest catalog</span>
-              <button
-                type="button"
-                className="sidebar-auth-link"
-                onClick={openSignInModal}
-              >
-                <LogIn size={14} aria-hidden="true" />
-                <span>Sign In</span>
-              </button>
+          ) : null}
+
+          <div className="sidebar-art-card" aria-hidden="true">
+            <div className="sidebar-art-tile">
+              <svg viewBox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  d="M28 -6C34 28 60 58 26 118"
+                  stroke="#18191C"
+                  strokeWidth="1.25"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M92 -4C62 24 54 62 96 116"
+                  stroke="#18191C"
+                  strokeWidth="1.25"
+                  strokeLinecap="round"
+                />
+                <circle cx="42" cy="40" r="8" fill="#15181C" stroke="#FFFFFF" strokeWidth="3" />
+                <circle cx="76" cy="84" r="14" fill="#15181C" stroke="#FFFFFF" strokeWidth="2.5" />
+              </svg>
             </div>
-          )}
+            <span className="sidebar-art-caption">Book Library</span>
+          </div>
         </div>
       </aside>
     </>
