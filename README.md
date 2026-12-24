@@ -11,7 +11,7 @@
 
 A full-stack **Athenaeum Library Management System** combining a **Spring Boot 4.2 / Java 21** REST API, a **React 19 + TypeScript** member and staff application (`frontend/`), and the **Athenaeum** public visitor website (`public-website/`).
 
-The platform supports multi-copy book catalogs, email-verified member registration, physical circulation workflows (loans, renewals, FIFO holds, fines, barcode/QR scanning), personal reading lists and book suggestions, automated Flyway database migrations (`V1–V13`), and role-based JWT security.
+The platform supports multi-copy book catalogs, email-verified member registration, self-service password reset, physical circulation workflows (loans, renewals, FIFO holds, fines, barcode/QR scanning), personal reading lists and book suggestions, automated Flyway database migrations (`V1–V14`), hardened HTTPS Nginx production routing, and role-based JWT security.
 
 ---
 
@@ -38,24 +38,24 @@ The platform supports multi-copy book catalogs, email-verified member registrati
 ## 🏛 Overview & Architecture
 
 The project has three application workspaces:
-- **`public-website/`** is the Athenaeum visitor website with public book discovery, subject browsing, reader guides, and links into the member application. Start it with `docker compose up -d --build frontend public-website` and open `http://localhost:3200`. See [the public website guide](public-website/README.md).
-- **`backend/`**: Stateless Spring Boot 4.2 REST service handling business logic, PostgreSQL persistence, Flyway migrations (`V1–V13`), SMTP verification/notifications, and HS256 JWT security.
+- **`public-website/`**: The Athenaeum visitor website featuring a warm editorial reading-room layout, live public book discovery, subject browsing, category shelves, reader guides, and direct links into the member application. Start it with `docker compose up -d --build frontend public-website` and open `http://localhost:3200`. See [the public website guide](public-website/README.md).
+- **`backend/`**: Stateless Spring Boot 4.2 REST service handling business logic, PostgreSQL persistence, Flyway migrations (`V1–V14`), SMTP verification/password-reset/notification emails, HMAC-bucketed rate limiting, and HS256 JWT security.
 - **`frontend/`**: React 19 Single Page Application for readers, librarians, and administrators, built with Vite, TypeScript, and accessible CSS design tokens.
 
 ```text
 Public Website (:3200)                   Member & Staff SPA (:3000 / :5173)
-   │  Read-only catalog reads               │  Self-service, Circulation Desk & Admin UI
+   │  Read-only catalog reads               │  Discover, Bookshelf, Circulation Desk & Admin UI
    └──────────────┬─────────────────────────┘
                   ▼
-Vite Reverse Proxy (Local Dev) / Nginx (Staging & Production)
-   │  Forwards /api/* and /actuator/health on the same origin (TLS edge in production)
+Vite Reverse Proxy (Local Dev) / Hardened Nginx Edge (Staging & Production)
+   │  Forwards /api/* and /actuator/health on the same origin (HTTPS, HSTS, strict CSP, gzip)
    ▼
 Spring Boot REST API (http://127.0.0.1:8080)
-   │  HS256 JWT validation + token_version revocation + DB-backed login rate limiting
+   │  HS256 JWT validation + token_version revocation + PostgreSQL rate limits (login & reset)
    │  Enforces RBAC, circulation locks, loan limits, holds, and fine rules
    ▼
 PostgreSQL 17 Database (127.0.0.1:5545 or Docker internal :5432)
-   │  Flyway versioned schema migrations (V1–V13)
+   │  Flyway versioned schema migrations (V1–V14)
 ```
 
 > **Note on CORS**: Because Vite (in development) and Nginx (in staging/production) proxy `/api` and `/actuator` requests on the same origin, no wildcard CORS configuration is required.
@@ -71,47 +71,48 @@ library-management/
 │   │   ├── main/java/com/library/management/
 │   │   │   ├── config/                   # SecurityConfig, JwtConfig, LocalAdminBootstrap, CirculationPolicyProperties, TimeConfiguration
 │   │   │   ├── controller/               # Auth, Registration/Claims, AdminAccount, AdminJobs, Book, IsbnLookup, Member, MemberPortal, Loan, Hold, Notification, BookSuggestion
-│   │   │   ├── dto/                      # Java records for request validation & responses
+│   │   │   ├── dto/                      # Java records for request validation & responses (incl. ForgotPassword & CompletePasswordReset)
 │   │   │   ├── exception/                # Global RFC 7807 / RFC 9457 ProblemDetail handler
 │   │   │   ├── model/                    # JPA entities: Book, BookCopy, Member, Loan, Hold, Notification, AppUser
 │   │   │   ├── repository/               # Spring Data JPA repositories
-│   │   │   └── service/                  # Business logic, transactional locking & scheduled jobs
+│   │   │   └── service/                  # Business logic, PasswordResetService, PasswordResetLimits, LoginLimits, RegistrationMail, transactional locking & scheduled jobs
 │   │   ├── main/resources/
 │   │   │   ├── application.properties    # Base configuration + .env auto-loader
 │   │   │   ├── application-local.properties
+│   │   │   ├── application-staging.properties
 │   │   │   ├── application-production.properties
-│   │   │   └── db/migration/             # Flyway SQL migrations (V1–V13)
-│   │   └── test/                         # JUnit 5 & Testcontainers PostgreSQL integration tests
+│   │   │   └── db/migration/             # Flyway SQL migrations (V1–V14)
+│   │   └── test/                         # JUnit 5 unit tests & Testcontainers PostgreSQL integration/lifecycle tests
 │   ├── Dockerfile                        # Multi-stage Temurin 21 container image
 │   ├── pom.xml                           # Maven project dependencies
 │   └── mvnw / mvnw.cmd                   # Maven Wrapper executables
 │
 ├── frontend/                             # React 19 + TypeScript + Vite Member & Staff SPA
-│   ├── public/                           # Static assets & favicon
+│   ├── public/                           # Static assets, favicon, robots.txt & CSP-safe theme-init.js
 │   ├── src/
 │   │   ├── api/                          # Typed API clients matching Spring controllers
 │   │   ├── components/
-│   │   │   ├── forms/                    # SignIn, VerifyRegistration, BookForm, BookDetail, BorrowBook, MemberBorrow, CirculationScanner, IsbnBarcodeScanner, MemberForm, MemberHistoryDrawer, MembershipClaims, BookSuggestions, ChangePassword
+│   │   │   ├── forms/                    # SignIn, VerifyRegistration, ResetPassword, ChangePassword, BookForm, BookDetail, BorrowBook, MemberBorrow, CirculationScanner, IsbnBarcodeScanner, MemberForm, MemberHistoryDrawer, MembershipClaims, BookSuggestions
 │   │   │   ├── layout/                   # Sidebar, TopBar, BottomNav
 │   │   │   └── ui/                       # ModalDialog, ConfirmDialog, BookCoverImage, NotificationBell, QrCodeCanvas, ToastRegion
-│   │   ├── context/                      # AuthContext (JWT session), ThemeContext, ToastContext
-│   │   ├── pages/                        # Overview, Books, MyBookshelf, Loans, Members, AdminUsers
-│   │   ├── styles/                       # CSS design tokens, light-dark() theme, layout primitives
+│   │   ├── context/                      # AuthContext (JWT session & ?auth= deep links), ThemeContext, ToastContext
+│   │   ├── pages/                        # Overview (Discover / Desk), Books, MyBookshelf, Loans, Members, AdminUsers
+│   │   ├── styles/                       # Warm-sandstone editorial tokens, light/dark themes, layout & component CSS
 │   │   ├── types/                        # TypeScript types reflecting Java DTO records
-│   │   └── utils/                        # Temporal PlainDate helpers, barcode parsing, role checks, validation
-│   ├── nginx.conf                        # Production/local SPA reverse-proxy configuration
+│   │   └── utils/                        # Temporal PlainDate helpers, password policy, barcode parsing, role checks, validation
+│   ├── nginx.conf                        # Hardened SPA reverse-proxy configuration (CSP, Permissions-Policy, gzip)
 │   └── vite.config.ts                    # Vite dev server with /api and /actuator proxy
 │
 ├── public-website/                       # Athenaeum Public Visitor Website
 │   ├── public/                           # Responsive WebP photos, credits, favicon & robots.txt
-│   ├── src/                              # Home, Catalog, Information, Shelf, catalogApi, MemberLinks, memberAppUrl
-│   ├── tests/                            # Vitest catalog & discovery unit tests
+│   ├── src/                              # Home, Catalog (Discover & BookDetails), Information, Shelf, catalogApi, MemberLinks, memberAppUrl
+│   ├── tests/                            # Vitest catalog, discovery, page render, indexing & security-header regression tests
 │   ├── Dockerfile                        # Multi-stage static + Nginx image
 │   ├── nginx.conf                        # Read-only /api/books proxy + SPA routing
 │   └── vite.config.ts                    # Vite dev server on :3200 with /api proxy
 │
-├── deploy/                               # Production HTTPS Nginx template (production.nginx.conf.template)
-├── docs/                                 # Production/staging runbooks & verification reports
+├── deploy/                               # Hardened HTTPS Nginx template (production.nginx.conf.template)
+├── docs/                                 # Production/staging runbooks, readiness checklist (update.md) & verification reports
 ├── scripts/                              # Staging smoke checks (staging_smoke.py) & responsive UI audit
 ├── .github/workflows/ci.yml              # GitHub Actions CI (backend, frontend + public-website matrix, Compose)
 ├── .env.example                          # Template for local and production environment variables
@@ -126,15 +127,18 @@ library-management/
 ## ✨ Key Features
 
 - **🌐 Athenaeum Public Website (`public-website/`)**:
-  - Dedicated visitor experience for browsing the live collection, filtering by subject, viewing title availability, and reading library borrowing guides/FAQs with direct links into the member application.
+  - Dedicated visitor experience matching the warm-sandstone editorial visual system, with live catalog discovery (`/discover`), floating pill search & subject filtering, Book Category shelves on Home, title availability details, and borrowing guides/FAQs linking cleanly into the member application.
 
-- **📖 Multi-Copy Book Catalog, Categories & Shelf Locations**:
+- **📖 Multi-Copy Book Catalog, Discovery & Shelf Locations**:
+  - Cover-led **Discover** view with a floating white pill search bar (inline category selector + instant search), 4-column **Book Recommendations**, and interactive **Book Category** pedestal shelves.
   - Full CRUD on catalog titles (`title`, `author`, `isbn`, `publicationYear`, `publisher`, `category`, `shelfLocation`, `coverUrl`) and physical copy inventory tracking (`book_copies` with barcodes like `CPY-0001-01`, statuses `AVAILABLE`, `LOANED`, `ON_HOLD`, `DAMAGED`, `LOST`).
   - **Instant ISBN Auto-Fill (Open Library API + optional Google Books fallback)**: Typing, pasting, or scanning an ISBN pulls verified metadata and cover artwork.
-  - Real-time search and faceted filtering by availability, category/genre, and publication year.
+  - Real-time search and faceted filtering by availability, category, publication year, sort order, and grid/list views.
 
-- **👥 Verified Member Lifecycle & Account Management**:
-  - Email-verified member self-registration (`POST /api/auth/register`, `POST /api/auth/resend`, `POST /api/auth/verify`), staff review/approval for claims matching existing offline borrower records (`/api/membership-claims`), and self-service password updates (`POST /api/auth/change-password`).
+- **👥 Verified Registration, Forgot Password & Account Management**:
+  - Email-verified member self-registration (`POST /api/auth/register`, `POST /api/auth/resend`, `POST /api/auth/verify`), staff review/approval for claims matching existing offline borrower records (`/api/membership-claims`), and self-service password updates (`POST /api/auth/change-password`, cleanly signing out stale sessions on rotation).
+  - **Self-Service "Forgot Password" Flow (`V14`)**: Non-enumerating `POST /api/auth/forgot-password` (`202 Accepted` unconditionally), HMAC-SHA256 IP and account rate limiting, 32-byte `SecureRandom` tokens stored only as SHA-256 hashes with a 30-minute expiry, `#reset=<token>` frontend recovery page with live password strength & UTF-8 byte counter, immediate `token_version` rotation on completion, and strict enforcement that disabled accounts are never re-enabled.
+  - Normalized production email URLs automatically strip default `:443` / `:80` ports on both `#verify=` and `#reset=` links.
   - Staff member directory with phone/notes, edit profile, active/inactive status toggle, safe deletion checks, standing indicators, and a **Patron Standing & History Drawer**.
   - Admin controls in **Staff & Accounts** to enable/disable accounts, reassign `LIBRARIAN`/`MEMBER` roles, reset passwords, and trigger scheduled reminder jobs manually.
 
@@ -148,22 +152,22 @@ library-management/
   - Personalized member portal with self-service book checkout (`POST /api/me/loans`), active loans, due-date countdowns, unpaid fines & standing alerts, `+14d` renewals, hold queue status, return history, scannable Member QR pass (`MEM-xxxx`), personal **Want to Read** list (`/api/me/want-to-read`), and **Suggest a Book** (`/api/me/book-suggestions`).
   - **Scheduled Jobs & Notification Center**: `@Scheduled` jobs for nightly ready-hold expiration (`02:00`) and daily due-soon/overdue alerts (`08:00`), surfaced via a top-bar notification bell popover and optional SMTP / Mailpit email alerts.
 
-- **🛡️ Authentication & Role-Based Access Control (RBAC)**:
-  - Stateless authentication with HS256 JWT tokens via `Authorization: Bearer <token>` headers, immediate server-side `token_version` revocation on password/status/role changes, and PostgreSQL-backed per-account and per-IP login rate limiting (`V13`).
+- **🛡️ Authentication, Rate Limiting & Edge Hardening**:
+  - Stateless authentication with HS256 JWT tokens via `Authorization: Bearer <token>` headers, immediate server-side `token_version` revocation on password/status/role changes, and PostgreSQL-backed HMAC-SHA256 rate limiting for logins (`V13`) and password resets (`V14`).
+  - Hardened production Nginx configuration with HTTP → HTTPS redirect, `http2`, TLS session caching, `Strict-Transport-Security`, strict `Content-Security-Policy` (zero inline scripts via external `/theme-init.js`), `Permissions-Policy`, and `gzip`.
   - Three user roles:
     - `MEMBER`: Browse the catalog, borrow available books, place holds, manage `My Bookshelf`, save Want to Read items, and submit book suggestions.
     - `LIBRARIAN`: Manage books, physical copies, members, membership claims, book suggestions, loans, holds, and fines.
     - `ADMIN`: Full system access, including managing librarian/member login accounts and triggering maintenance jobs.
   - Automatic initial admin bootstrap runs only under `SPRING_PROFILES_ACTIVE=local` (production requires operator-reviewed provisioning; see [docs/PRODUCTION.md](docs/PRODUCTION.md)).
 
-- **🎨 Modern & Accessible UI**:
-  - Built with React 19 and modern CSS with light/dark theme switching via `light-dark()`.
-  - Accessible native `<dialog>` wrappers with keyboard navigation (Esc, focus containment).
-  - Non-blocking toast notifications using HTML `popover="manual"` and responsive desktop/tablet/mobile layouts.
+- **🎨 Warm Editorial & Accessible UI**:
+  - Crisp white workspace & left sidebar with circular coral/neutral icon badges, curved two-tone warm-sandstone hero bands, deep forest green actions, and harmonized light/dark theme switching.
+  - Accessible native `<dialog>` wrappers with keyboard navigation (Esc, focus containment), clean user-facing error copy without internal stack leaks, non-blocking HTML `popover="manual"` toast notifications, and responsive desktop/tablet/mobile layouts.
 
-- **🧪 Enterprise Quality & Testing**:
-  - Spring Boot 4.2 unit and integration tests using **Testcontainers** with real PostgreSQL instances.
-  - Vitest + TypeScript checks across both frontends (plus ESLint in `public-website/`).
+- **🧪 Comprehensive Automated Testing**:
+  - Spring Boot 4.2 unit, controller slice, concurrency, Flyway migration (`V1–V14`), security, and lifecycle tests using **Testcontainers** with real PostgreSQL 17 instances.
+  - Vitest + TypeScript coverage across all pages, forms, workflows, and security headers in both `frontend/` and `public-website/` (plus ESLint in `public-website/`).
   - RFC 7807 / RFC 9457 `ProblemDetail` standard error responses.
 
 ---
@@ -176,14 +180,14 @@ library-management/
 | **Language** | Java | 21 (LTS) | Modern language features (Records, Pattern Matching) |
 | **Security** | Spring Security & OAuth2 Resource Server | Managed by Spring Boot 4.2 | Stateless JWT auth, token revocation, and RBAC |
 | **Database** | PostgreSQL | 17 | Relational persistence with foreign key integrity |
-| **Migrations** | Flyway | Managed by Spring Boot 4.2 | Version-controlled SQL database migrations (`V1–V13`) |
+| **Migrations** | Flyway | Managed by Spring Boot 4.2 | Version-controlled SQL database migrations (`V1–V14`) |
 | **Testing (Backend)** | JUnit 5 & Testcontainers | Managed by Spring Boot 4.2 | Unit tests & real containerized PostgreSQL tests |
 | **Frontend Framework** | React | 19.1 (`frontend`) / 19.3 (`public-website`) | Component-based interactive UI |
 | **Language** | TypeScript | 5.8 (`frontend`) / 5.9 (`public-website`) | Full type safety matching backend DTOs |
 | **Build Tool** | Vite | 6.3 (`frontend`) / 6.4 (`public-website`) | Fast development server and optimized bundle builder |
 | **Public Routing & Lint** | React Router / ESLint | 7.x / 10.x (`public-website`) | Visitor client-side routing and static lint checks |
 | **Icons & Polyfills** | Lucide React / Temporal | Latest | UI iconography & ISO calendar date handling |
-| **Unit Testing (UI)** | Vitest | 5.1 (`frontend` & `public-website`) | Unit and component testing |
+| **Unit Testing (UI)** | Vitest | 5.1 (`frontend` & `public-website`) | Unit, component, workflow & header regression testing |
 | **Containers** | Docker & Docker Compose | Latest | Containerization for Public Website, Frontend, API, and Database |
 
 ---
@@ -246,7 +250,7 @@ docker compose up -d --build
 - **Actuator Health**: [http://127.0.0.1:8080/actuator/health](http://127.0.0.1:8080/actuator/health)
 - **PostgreSQL Database**: `127.0.0.1:5545` (internal `5432`)
 
-To test email-verified registration and notification emails locally, enable `LIBRARY_EMAIL_ENABLED=true` in `.env` and start the optional Mailpit service (`http://127.0.0.1:8025` web inbox, SMTP port `1025`):
+To test email-verified registration, password reset emails, and notification emails locally, enable `LIBRARY_EMAIL_ENABLED=true` in `.env` and start the optional Mailpit service (`http://127.0.0.1:8025` web inbox, SMTP port `1025`):
 
 ```bash
 docker compose --profile mail up -d --build
@@ -305,9 +309,9 @@ When running with `SPRING_PROFILES_ACTIVE=local`, the system automatically boots
 
 To sign in:
 1. Open the member & staff UI at **http://127.0.0.1:5173** (dev) or **http://127.0.0.1:3000** (Docker).
-2. Click **Sign In** in the top navigation bar.
+2. Click **Sign In** in the top bar (or left sidebar).
 3. Enter the email and password above.
-4. You now have full access to create librarian accounts, add books, register members, approve membership claims, and manage loans!
+4. You now have full access to create librarian accounts, add books, register members, approve membership claims, and manage loans.
 
 ---
 
@@ -316,14 +320,16 @@ To sign in:
 All protected endpoints require an HTTP header:
 `Authorization: Bearer <your_jwt_token>`
 
-### 1. Authentication & Registration (`/api/auth`, `/api/membership-claims`)
+### 1. Authentication, Registration & Password Recovery (`/api/auth`, `/api/membership-claims`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/login` | **Public** | Authenticate with email & password (rate-limited); returns HS256 JWT access token |
 | `POST` | `/api/auth/register` | **Public** | Request a registration verification email (`202 Accepted`). See [registration and staff activation](docs/P0_STEP_01_REGISTRATION_SECURITY_REPORT.md) |
 | `POST` | `/api/auth/resend` | **Public** | Resend a registration verification email (`202 Accepted`) |
 | `POST` | `/api/auth/verify` | **Public** | Verify registration token and set full name & password |
-| `POST` | `/api/auth/change-password` | **Authenticated** | Change password for the currently authenticated user |
+| `POST` | `/api/auth/forgot-password` | **Public** | Request a self-service password reset email (`202 Accepted` unconditionally; IP + HMAC account rate-limited) |
+| `POST` | `/api/auth/reset-password` | **Public** | Complete password reset with a single-use 30-minute token (`204 No Content`); rotates `token_version` and never re-enables disabled accounts |
+| `POST` | `/api/auth/change-password` | **Authenticated** | Change password for the currently authenticated user and rotate `token_version` |
 | `GET` | `/api/auth/me` | **Authenticated** | Returns current user subject email and granted roles |
 | `GET` | `/api/membership-claims` | **STAFF / ADMIN** | List pending offline-member account claims awaiting staff approval |
 | `POST` | `/api/membership-claims/{id}/approve` | **STAFF / ADMIN** | Approve a verified membership claim after identity verification |
@@ -412,20 +418,20 @@ All protected endpoints require an HTTP header:
 ## 🧪 Testing & Quality Assurance
 
 ### Backend Tests
-Execute unit and Testcontainers integration tests from the `backend/` directory:
+Execute unit and Testcontainers PostgreSQL integration tests (covering circulation concurrency, Flyway `V1–V14`, registration, forgot/reset password lifecycle, token revocation, and rate limits) from `backend/`:
 
 ```bash
 cd backend
 
-# Run fast unit tests
-./mvnw test
+# Run fast unit & controller slice tests (no Docker required)
+./mvnw -B test -Dtest='!*IntegrationTest,!*LifecycleTest,!*ApplicationTests'
 
-# Run full suite including Testcontainers PostgreSQL integration tests
+# Run full suite including Testcontainers PostgreSQL 17 integration tests
 ./mvnw -B verify
 ```
 
 ### Member Frontend Checks
-Run TypeScript static verification, unit tests, and production build checks:
+Run TypeScript static verification, Vitest suites, and production build checks:
 
 ```bash
 cd frontend
@@ -433,7 +439,7 @@ cd frontend
 # Verify TypeScript types
 npm run typecheck
 
-# Run unit tests with Vitest
+# Run unit & component tests with Vitest
 npm test
 
 # Build production bundle
@@ -441,7 +447,7 @@ npm run build
 ```
 
 ### Public Website Checks
-Run linting, TypeScript checks, unit tests, and production build checks:
+Run linting, TypeScript checks, unit/security-header tests, and production build checks:
 
 ```bash
 cd public-website
@@ -452,25 +458,26 @@ npm run lint
 # Verify TypeScript types
 npm run typecheck
 
-# Run unit tests with Vitest
+# Run unit & security-header tests with Vitest
 npm test
 
 # Build production bundle
-npm run build
+VITE_MEMBER_APP_URL=https://members.example.test/ npm run build
 ```
 
 ---
 
 ## Production & Staging Deployment
 
-- **Production (`compose.production.yaml`)**: Standalone HTTPS deployment serving both the Athenaeum public catalog and the member/staff application behind TLS with Nginx rate/proxy isolation, `production` Spring profile, and operator-reviewed administrator provisioning. See the [production runbook](docs/PRODUCTION.md).
+- **Production (`compose.production.yaml`)**: Standalone HTTPS deployment serving both the Athenaeum public catalog and the member/staff application behind hardened TLS Nginx (HTTP → HTTPS redirect, HSTS, strict CSP, `Permissions-Policy`, `gzip`), `production` Spring profile, and operator-reviewed administrator provisioning. See the [production runbook](docs/PRODUCTION.md).
 - **Isolated Staging (`compose.staging.yaml`)**: Standalone loopback verification stack using an external env file and isolated database volume. See the [staging and recovery runbook](docs/STAGING_RUNBOOK.md).
+- **Readiness Audit & Roadmap**: See [docs/update.md](docs/update.md) for completed Phase 0 launch blockers and optional future enhancements.
 
 ---
 
 ## Configuration & Environment Variables
 
-| Variable | Required | Default in `.env.example` | Description |
+| Variable | Required | Default in `.env.example` / `application.properties` | Description |
 | :--- | :---: | :--- | :--- |
 | `LIBRARY_DB_PASSWORD` | **Yes** | `change-me-db-password` | PostgreSQL database password (min. 32 chars in `compose.production.yaml`) |
 | `SPRING_PROFILES_ACTIVE` | No | `local` | Active Spring profile (`local` enables initial admin bootstrap) |
@@ -481,19 +488,23 @@ npm run build
 | `APP_DAILY_FINE_RATE` | No | `0.50` | Daily overdue fine rate |
 | `APP_FINE_BLOCK_THRESHOLD` | No | `10.00` | Unpaid fine threshold that blocks borrowing and renewals |
 | `APP_DUE_SOON_DAYS` | No | `2` | Days before due date to send due-soon reminders |
-| `LIBRARY_MEMBER_APP_URL` | No | `http://localhost:3000/` | Base URL used by backend registration verification links |
-| `LIBRARY_EMAIL_ENABLED` | No | `false` | Enables SMTP delivery for verification and notification emails |
+| `LIBRARY_MEMBER_APP_URL` | No | `http://localhost:3000/` | Base URL used by registration (`#verify=`) and password reset (`#reset=`) email links |
+| `LIBRARY_EMAIL_ENABLED` | No | `false` | Enables SMTP delivery for verification, password reset, and notification emails |
 | `LIBRARY_EMAIL_FROM` | No | `no-reply@athenaeum.local` | Sender address for outgoing emails |
 | `SPRING_MAIL_HOST` | No | `localhost` (`mailpit` in Compose) | SMTP server hostname |
 | `SPRING_MAIL_PORT` | No | `1025` | SMTP server port |
-| `LIBRARY_LOGIN_ACCOUNT_LIMIT` | No | `5` (default in `application.properties`) | Failed-login budget per normalized account email per window |
-| `LIBRARY_LOGIN_IP_LIMIT` | No | `30` (default in `application.properties`) | Failed-login budget per client IP address per window |
-| `LIBRARY_LOGIN_WINDOW_SECONDS` | No | `300` (default in `application.properties`) | Login rate-limit window duration in seconds |
+| `LIBRARY_LOGIN_ACCOUNT_LIMIT` | No | `5` | Failed-login budget per normalized account email per window |
+| `LIBRARY_LOGIN_IP_LIMIT` | No | `30` | Failed-login budget per client IP address per window |
+| `LIBRARY_LOGIN_WINDOW_SECONDS` | No | `300` | Login rate-limit window duration in seconds |
+| `LIBRARY_PASSWORD_RESET_ACCOUNT_LIMIT` | No | `5` | Password-reset request budget per normalized account email per window |
+| `LIBRARY_PASSWORD_RESET_IP_LIMIT` | No | `30` | Password-reset request budget per client IP address per window |
+| `LIBRARY_PASSWORD_RESET_SUBMIT_IP_LIMIT` | No | `40` | Password-reset completion attempts per client IP address per window |
+| `LIBRARY_PASSWORD_RESET_WINDOW_SECONDS` | No | `900` | Password-reset rate-limit window duration in seconds |
 | `PUBLIC_WEBSITE_PORT` | No | `3200` (in `compose.yaml`) | Loopback port for `public-website` in local Docker Compose |
 | `VITE_MEMBER_APP_URL` | No | `http://localhost:3000/` (in `compose.yaml`) | Member app URL baked into `public-website` links at build time |
 | `STAGING_HTTP_PORT` | No | `3100` | Loopback port for `compose.staging.yaml` |
 
-For production TLS, hostname, and SMTP credentials (`MEMBER_HOST`, `PUBLIC_HOST`, `TLS_DIRECTORY`, `HTTPS_PORT`, `HTTPS_BIND_ADDRESS`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`), see [docs/PRODUCTION.md](docs/PRODUCTION.md).
+For production TLS, hostname, and SMTP credentials (`MEMBER_HOST`, `PUBLIC_HOST`, `TLS_DIRECTORY`, `HTTP_PORT`, `HTTPS_PORT`, `HTTPS_BIND_ADDRESS`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`), see [docs/PRODUCTION.md](docs/PRODUCTION.md).
 
 ---
 
@@ -501,7 +512,7 @@ For production TLS, hostname, and SMTP credentials (`MEMBER_HOST`, `PUBLIC_HOST`
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main` or `feature/**` branches:
 
-- The backend runs `./mvnw -B verify` on Java 21 with PostgreSQL Testcontainers.
+- The backend runs `./mvnw -B verify` on Java 21 with PostgreSQL 17 Testcontainers.
 - The member app and public website each run a clean `npm ci`, ESLint (`--if-present`), TypeScript checks, Vitest, and a production build on Node.js 24 (building `public-website` against a test HTTPS member origin).
 - A required summary job verifies both frontend builds succeed.
 - Docker Compose validates `compose.yaml`, `compose.staging.yaml`, and `compose.production.yaml`.
