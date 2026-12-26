@@ -21,6 +21,8 @@ Create a private env file outside Git (mode 0600). Use the production section of
 | SPRING_MAIL_PORT | Provider port, default 587. |
 | LIBRARY_LOGIN_ACCOUNT_LIMIT, LIBRARY_LOGIN_IP_LIMIT | Optional failed-login budgets per normalized email and per client address. Defaults are 5 and 30. Use positive integers. |
 | LIBRARY_LOGIN_WINDOW_SECONDS | Optional fixed window, 1–3600 seconds. Default 300. |
+| LIBRARY_PASSWORD_RESET_* | Optional password-reset rate limits (`ACCOUNT_LIMIT=5`, `IP_LIMIT=30`, `SUBMIT_IP_LIMIT=40`, `WINDOW_SECONDS=900`). |
+| VITE_LIBRARY_* | Optional build-time public website metadata (`NAME`, `ADDRESS`, `HOURS`, `HOLIDAY_NOTICE`, `PHONE`, `EMAIL`) displayed on `/contact` and footer. |
 | HTTP_PORT, HTTPS_PORT, HTTPS_BIND_ADDRESS | Default 80 and 443 on all interfaces. For isolated tests set free high ports and 127.0.0.1. |
 
 The production manifest sets the Spring profile and builds the member URL into the public site from MEMBER_HOST and HTTPS_PORT. Rebuild for a hostname or port change. The API uses this same URL for verification email. A fresh database has no development accounts. Existing verified accounts retain their roles after a database restore. Use the first-administrator procedure below after startup.
@@ -40,8 +42,16 @@ prod build
 prod up -d --no-build --wait
 prod ps
 prod exec frontend nginx -t
-prod exec api curl -fsS http://localhost:8080/actuator/health/readiness
+prod exec api curl -fsS http://localhost:8081/actuator/health/readiness
 ```
+
+### Observability & automated host scripts
+
+- **Structured logs & request correlation:** Production emits ECS JSON logs (`logging.structured.format.console=ecs`) with an `X-Request-Id` header and MDC `requestId` field on every HTTP request, capped with `json-file` log rotation (`10m` × 5 files per container) and container memory/CPU limits.
+- **Internal-only health & Prometheus metrics:** Actuator serves `/actuator/health/readiness` and `/actuator/prometheus` exclusively on internal container port `8081` (blocked at public Nginx). Scrape metrics internally over the private Compose network or host monitoring agent, and alert on readiness probe failures, HTTP 5xx spikes, disk usage >80%, and TLS expiry <14 days.
+- **Automated backups (`scripts/backup_db.sh`):** Schedule daily via host cron or systemd timer (`ENV_FILE=/secure/athenaeum.env BACKUP_DIR=/secure/backups ./scripts/backup_db.sh`). Supports optional `age`/`gpg` encryption (`AGE_RECIPIENT`/`GPG_RECIPIENT`), off-host upload (`S3_URI`/`RCLONE_REMOTE`), SHA-256 checksums, and local retention cleanup (`RETENTION_DAYS=14`).
+- **Automated restore drills (`scripts/restore_drill.sh`):** Schedule monthly (`./scripts/restore_drill.sh /secure/backups/latest.dump[.age]`) to verify checksums, restore into a disposable network-isolated PostgreSQL 17 container, validate Flyway migration history and table counts, and clean up automatically.
+- **TLS renewal hook (`scripts/renew_tls.sh`):** Configure Certbot (`certbot renew --deploy-hook ...`) or `acme.sh` to install renewed certificates with `0600` private-key permissions and run `nginx -t && nginx -s reload`.
 
 Flyway runs on API startup. Only the frontend HTTPS listener publishes a port. Database, API and public-site HTTP are private to Compose. Verify both hostnames with a normal TLS-validating browser. Browse Discover, open a book, follow its member link, sign in with a designated reader, confirm checkout and check My Bookshelf. A checkout changes inventory. Use a designated copy and arrange its return. Verify SMTP delivery separately with an approved recipient.
 
@@ -137,7 +147,7 @@ test "$(drill exec -T db psql -XAt -U library_user -d library_db \
 drill exec -T db pg_restore --exit-on-error --single-transaction --no-owner \
   -U library_user -d library_db < "$backup/library.dump"
 drill up -d --build --wait api
-drill exec -T api curl -fsS http://localhost:8080/actuator/health/readiness
+drill exec -T api curl -fsS http://localhost:8081/actuator/health/readiness
 drill logs api | grep -E 'Successfully validated|No migration necessary'
 ```
 

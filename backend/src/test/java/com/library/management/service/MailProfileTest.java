@@ -30,6 +30,8 @@ class MailProfileTest {
                 assertEquals(secureTransport,
                         env.getRequiredProperty("spring.mail.properties.mail.smtp." + setting, Boolean.class));
             }
+            assertEquals("ecs", env.getProperty("logging.structured.format.console"));
+            assertEquals(secureTransport ? "8081" : "8080", env.getProperty("management.server.port"));
         }
     }
 }

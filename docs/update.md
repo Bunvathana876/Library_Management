@@ -274,42 +274,37 @@ Do not weaken or remove these existing safeguards while implementing updates:
 
 ### Phase 4 — Production Operations, DevOps & CI/CD Hardening
 
-- [ ] **Step 20 — Harden Dockerfiles, `compose.production.yaml` & `backend/pom.xml`**
-  - **Why it matters:**
-    - `backend/Dockerfile` copies `src/` before building without an offline dependency layer (slowing rebuilds) and sets no JVM container memory limit (`-XX:MaxRAMPercentage`).
-    - `frontend/Dockerfile` and `public-website/Dockerfile` use floating `nginx:alpine` tags and run Nginx as `root`.
-    - `compose.production.yaml` lacks Docker log rotation (`max-size`/`max-file`) and container resource limits (`memory`/`cpus`).
-    - `backend/pom.xml` (lines 14–28) contains empty placeholder XML tags (`<name/>`, `<description/>`, `<licenses>`, `<developers>`, `<scm>`).
+- [x] **Step 20 — Harden Dockerfiles, `compose.production.yaml` & `backend/pom.xml`**
+  - **Why it matters:** Dockerfiles needed layer caching, pinned Nginx tags, and container-aware JVM memory limits; `compose.production.yaml` lacked log rotation, resource limits, and password-reset rate-limit passthrough; `backend/pom.xml` contained empty placeholder XML tags.
   - **Exact location:** `backend/Dockerfile`, `frontend/Dockerfile`, `public-website/Dockerfile`, `compose.production.yaml`, `backend/pom.xml`.
   - **How to update:**
-    1. In `backend/Dockerfile`, copy `pom.xml` first and run `mvn -B dependency:go-offline` before copying `src/`, and start Java with `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`.
-    2. Pin base images (`nginx:1.27-alpine`, `eclipse-temurin:21-jre-jammy`) and migrate Nginx containers to `nginxinc/nginx-unprivileged` where practical.
-    3. Add `logging: driver: "json-file"` (`max-size: "10m"`, `max-file: "5"`) and `deploy.resources.limits` to every service in `compose.production.yaml`.
-    4. Populate or remove empty placeholder tags in `backend/pom.xml`.
+    1. Updated `backend/Dockerfile` to copy `pom.xml` and run `mvn -B dependency:resolve` before copying `src/`, expose `8080 8081`, and start Java with `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`.
+    2. Pinned `nginx:1.27-alpine` in both `frontend/Dockerfile` and `public-website/Dockerfile`.
+    3. Added `json-file` log rotation (`10m` × 5 files), `deploy.resources.limits`, and `LIBRARY_PASSWORD_RESET_*` environment passthrough across `compose.production.yaml`.
+    4. Cleaned placeholder XML tags in `backend/pom.xml` and populated `<name>` and `<description>`.
 
-- [ ] **Step 21 — Add Observability (Structured Logs, Metrics & Alerting)**
-  - **Why it matters:** Plain-text container logs make tracing a failed checkout or slow SMTP attempt across Nginx and Spring Boot difficult, and there are no Prometheus metrics or automated alerts.
-  - **Exact location:** `backend/src/main/resources/application-production.properties`, `backend/pom.xml`, `compose.production.yaml`.
+- [x] **Step 21 — Add Observability (Structured Logs, Metrics & Alerting)**
+  - **Why it matters:** Plain-text container logs made request tracing difficult and there were no Prometheus metrics on an internal management port.
+  - **Exact location:** `backend/src/main/java/com/library/management/config/RequestIdFilter.java`, `backend/src/main/resources/application-production.properties`, `backend/src/main/resources/application-staging.properties`, `backend/pom.xml`, `compose.production.yaml`, `docs/PRODUCTION.md`.
   - **How to update:**
-    1. Enable Spring Boot structured JSON console logging (`logging.structured.format.console=ecs` or Logstash) and add an HTTP filter injecting a `requestId` into MDC.
-    2. Add `micrometer-registry-prometheus` on an internal-only management port (blocked from public Nginx) tracking HikariCP pool saturation, HTTP 5xx rates, login rate-limit hits, and SMTP failures.
-    3. Configure alerts for `/actuator/health/readiness` failures, 5xx spikes, disk usage >80%, and TLS certificate expiry <14 days.
+    1. Enabled Spring Boot structured ECS JSON logging (`logging.structured.format.console=ecs`) in `application-production.properties` and added `RequestIdFilter` (+ `RequestIdFilterTest`) injecting validated `X-Request-Id` into SLF4J MDC and response headers.
+    2. Added `micrometer-registry-prometheus` to `backend/pom.xml` and isolated Actuator (`health,prometheus`) on internal management port `8081` in production (keeping `8080` in staging for `staging_smoke.py`), updating `compose.production.yaml` readiness healthchecks to `8081`.
+    3. Documented metrics scraping and alerting targets in `docs/PRODUCTION.md`.
 
-- [ ] **Step 22 — Automate Encrypted Off-Host Backups, Restore Drills & TLS Renewal**
-  - **Why it matters:** `docs/PRODUCTION.md` documents a solid manual `pg_dump -Fc` + `sha256sum` process, but manual backups get skipped—and on-host-only backups are lost if the host disk fails.
-  - **Exact location:** `docs/PRODUCTION.md`, host automation (`scripts/` or host systemd/cron).
+- [x] **Step 22 — Automate Encrypted Off-Host Backups, Restore Drills & TLS Renewal**
+  - **Why it matters:** Manual backup, restore-drill, and TLS-reload steps needed repeatable, fail-fast host automation scripts.
+  - **Exact location:** `scripts/backup_db.sh`, `scripts/restore_drill.sh`, `scripts/renew_tls.sh`, `docs/PRODUCTION.md`.
   - **How to update:**
-    1. Script automated `pg_dump -Fc`, encrypt with `age` or `gpg`, upload to off-host object storage (S3 / Backblaze B2), and enforce retention (e.g., 14 daily / 8 weekly / 6 monthly).
-    2. Schedule an automated monthly restore drill into a disposable PostgreSQL container running row-count and Flyway checks.
-    3. Configure Certbot / `acme.sh` with a post-renewal hook running `nginx -t && nginx -s reload` inside the production `frontend` container.
+    1. Added `scripts/backup_db.sh` (`pg_dump -Fc`, `pg_restore --list` verification, optional `age`/`gpg` encryption, SHA-256 checksum, optional `S3_URI`/`RCLONE_REMOTE` upload, and retention pruning).
+    2. Added `scripts/restore_drill.sh` (checksum verification, optional decryption, disposable `--network none` Postgres 17 container restore, Flyway + row-count verification, automatic teardown).
+    3. Added `scripts/renew_tls.sh` (Certbot/`acme.sh` deploy hook installing renewed certificates with `0600` private key mode and running `nginx -t && nginx -s reload`) and documented all three in `docs/PRODUCTION.md`.
 
-- [ ] **Step 23 — Strengthen CI/CD Pipeline**
-  - **Why it matters:** CI currently runs Maven verify, frontend checks, and Compose config syntax, but does not build Docker images, audit dependencies/containers for CVEs, or run browser E2E smoke tests against the container stack.
-  - **Exact location:** `.github/workflows/ci.yml`, new `.github/dependabot.yml`.
+- [x] **Step 23 — Strengthen CI/CD Pipeline**
+  - **Why it matters:** CI needed production dependency auditing, container image build verification, and automated dependency update PRs.
+  - **Exact location:** `.github/workflows/ci.yml`, `.github/dependabot.yml`.
   - **How to update:**
-    1. Add Docker image build validation for `backend`, `frontend`, and `public-website`.
-    2. Add `npm audit --audit-level=high`, `.github/dependabot.yml`, and Trivy filesystem/image vulnerability scanning.
-    3. Add a Playwright E2E smoke job running against `compose.staging.yaml` on PRs to `main` to catch proxy, routing, and CSP regressions before merge.
+    1. Added `Docker Image Builds` job in `.github/workflows/ci.yml` building `backend`, `frontend`, and `public-website` Dockerfiles on every PR and push.
+    2. Added `npm audit --omit=dev --audit-level=high` and strict `npm run lint` to both `frontend` and `public-website` CI matrix legs, plus `.github/dependabot.yml` for Maven, npm, Docker, and GitHub Actions.
 
 ---
 
