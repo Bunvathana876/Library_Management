@@ -1,7 +1,7 @@
 import { parseProblemDetail } from '@/utils/errors';
 
 type TokenProvider = () => string | null;
-type UnauthorizedHandler = () => void;
+type UnauthorizedHandler = (failedToken: string) => Promise<string | null> | void;
 
 let getToken: TokenProvider = () => null;
 let onUnauthorized: UnauthorizedHandler = () => {};
@@ -43,12 +43,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const token = auth ? options.accessToken ?? getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(path, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal,
+  let response = await fetch(path, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal,
+    credentials: 'same-origin',
   });
+
+  if (response.status === 401 && token && token === getToken()
+      && !signal?.aborted && !skipUnauthorizedHandler) {
+    const refreshed = await onUnauthorized(token);
+    if (refreshed) {
+      response = await fetch(path, {
+        method, headers: { ...headers, Authorization: `Bearer ${refreshed}` },
+        body: body !== undefined ? JSON.stringify(body) : undefined, signal,
+        credentials: 'same-origin',
+      });
+    }
+  }
 
   const text = await response.text();
   let parsed: unknown = null;
@@ -61,9 +71,6 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
-    if (response.status === 401 && token && token === getToken() && !signal?.aborted && !skipUnauthorizedHandler) {
-      onUnauthorized();
-    }
     throw parseProblemDetail(response.status, parsed);
   }
 

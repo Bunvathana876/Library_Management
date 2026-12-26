@@ -210,4 +210,19 @@ describe('BookSuggestions components', () => {
     expect(mySpy).toHaveBeenCalledTimes(3);
     expect(container.textContent).toContain('No suggestions yet.');
   });
+
+  it('dismisses a reader suggestion after confirmation', async () => {
+    vi.spyOn(booksApi, 'pendingSuggestions').mockResolvedValue([
+      { id: 4, title: 'Dune', author: 'Frank Herbert' },
+    ]);
+    const dismiss = vi.spyOn(booksApi, 'dismissSuggestion').mockResolvedValue(undefined);
+    await act(async () => root.render(<SuggestionInbox onAdd={vi.fn()} onClose={vi.fn()} />));
+    const button = [...container.querySelectorAll('button')].find(b => b.textContent === 'Dismiss')!;
+    await act(async () => button.click());
+    const confirm = [...container.querySelectorAll<HTMLButtonElement>('dialog[open] button')].find(
+      b => b.textContent === 'Dismiss suggestion')!;
+    await act(async () => confirm.click());
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith(4);
+    expect(container.textContent).toContain('No pending suggestions.');
+  });
 });

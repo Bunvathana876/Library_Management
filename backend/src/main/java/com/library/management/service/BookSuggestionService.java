@@ -3,19 +3,36 @@ package com.library.management.service;
 import com.library.management.exception.BusinessRuleException;
 import com.library.management.model.Book;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.Duration;
 
 @Service
 public class BookSuggestionService {
     public record Suggestion(long id, String title, String author) {}
 
     private final JdbcTemplate jdbc;
+    private final EmailOutbox outbox;
+    private final boolean emailEnabled;
+    private final String fromAddress;
 
     public BookSuggestionService(JdbcTemplate jdbc) {
+        this(jdbc, null, false, "");
+    }
+
+    @Autowired
+    public BookSuggestionService(JdbcTemplate jdbc, EmailOutbox outbox,
+            @Value("${app.notifications.email.enabled:false}") boolean emailEnabled,
+            @Value("${app.notifications.email.from:no-reply@athenaeum.local}") String fromAddress) {
         this.jdbc = jdbc;
+        this.outbox = outbox;
+        this.emailEnabled = emailEnabled;
+        this.fromAddress = fromAddress;
     }
 
     // Serialize submissions with acquisitions so a suggestion cannot slip past a concurrent book addition.
@@ -63,6 +80,19 @@ public class BookSuggestionService {
             """, (rs, row) -> new Suggestion(rs.getLong("id"), rs.getString("title"), rs.getString("author")));
     }
 
+    @Transactional
+    public void dismiss(long id) {
+        lockQueue();
+        int removed = jdbc.update("""
+            DELETE FROM book_suggestions WHERE lower(title) = (
+                SELECT lower(title) FROM book_suggestions WHERE id = ?
+            ) AND lower(author) = (
+                SELECT lower(author) FROM book_suggestions WHERE id = ?
+            )
+            """, id, id);
+        if (removed == 0) throw new BusinessRuleException("This suggestion has already been handled.");
+    }
+
     void fulfill(Book book, Long suggestionId) {
         String title = book.getTitle();
         String author = book.getAuthor();
@@ -73,7 +103,7 @@ public class BookSuggestionService {
             title = selected.getFirst().title();
             author = selected.getFirst().author();
         }
-        jdbc.update("""
+        List<String> recipients = jdbc.query("""
             WITH filled AS (
                 DELETE FROM book_suggestions
                 WHERE (lower(title) = lower(?) AND lower(author) = lower(?))
@@ -83,7 +113,19 @@ public class BookSuggestionService {
             INSERT INTO notifications (recipient_email, recipient_member_id, type, title, message, reference_key, book_id)
             SELECT m.email, m.id, 'SUGGESTED_BOOK_ADDED', 'Your suggested book is in the catalog', ?, ?, ?
             FROM members m WHERE m.id IN (SELECT member_id FROM filled)
-            """, title, author, book.getTitle(), book.getAuthor(), book.getTitle() + " by " + book.getAuthor(),
+            RETURNING recipient_email
+            """, (row, n) -> row.getString(1), title, author, book.getTitle(), book.getAuthor(),
+            NotificationService.truncate(book.getTitle() + " by " + book.getAuthor(), 500),
             "SUGGESTED_BOOK_ADDED:" + book.getId(), book.getId());
+        if (emailEnabled && outbox != null) {
+            for (String recipient : recipients) {
+                SimpleMailMessage message = new SimpleMailMessage();
+                message.setFrom(fromAddress);
+                message.setTo(recipient);
+                message.setSubject("[Athenaeum] Your suggested book is in the catalog");
+                message.setText(book.getTitle() + " by " + book.getAuthor() + " is now in the catalog.");
+                outbox.enqueue(message, Duration.ofDays(7));
+            }
+        }
     }
 }

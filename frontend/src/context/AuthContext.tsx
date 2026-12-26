@@ -39,73 +39,27 @@ interface AuthContextValue {
   logout: () => void;
 }
 
-const SESSION_KEY = 'library_auth_session';
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function loadStoredSession(): StoredSession | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSession>;
-    if (
-      typeof parsed.accessToken === 'string' &&
-      parsed.accessToken.length > 0 &&
-      typeof parsed.expiresAt === 'number' &&
-      parsed.expiresAt > Date.now()
-    ) {
-      return { accessToken: parsed.accessToken, expiresAt: parsed.expiresAt };
-    }
-    localStorage.removeItem(SESSION_KEY);
-  } catch {
-    // Ignore storage parse/access errors
-  }
-  return null;
-}
-
-function saveStoredSession(session: StoredSession | null): void {
-  try {
-    if (session) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    } else {
-      localStorage.removeItem(SESSION_KEY);
-    }
-  } catch {
-    // Ignore storage restrictions
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<StoredSession | null>(() => loadStoredSession());
+  const [session, setSession] = useState<StoredSession | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isRestoring, setIsRestoring] = useState(session !== null);
+  const [isRestoring, setIsRestoring] = useState(true);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
   const [signInMode, setSignInMode] = useState<AuthMode>('login');
   const sessionRef = useRef<StoredSession | null>(session);
   const activeRequest = useRef<AbortController | null>(null);
+  const refreshPromise = useRef<Promise<AuthUser> | null>(null);
 
   const clearSession = useCallback(() => {
     activeRequest.current?.abort();
     setIsRestoring(false);
     setSessionUnavailable(false);
-    saveStoredSession(null);
     sessionRef.current = null;
     setSession(null);
     setUser(null);
   }, []);
-
-  configureHttpClient({
-    getToken: () => {
-      const current = sessionRef.current;
-      if (!user || session !== current || !current || current.expiresAt <= Date.now()) {
-        return null;
-      }
-      return current.accessToken;
-    },
-    onUnauthorized: () => {
-      clearSession();
-    },
-  });
 
   const verify = useCallback(async (current: StoredSession, controller: AbortController) => {
     setIsRestoring(true);
@@ -140,20 +94,70 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return controller;
   }, []);
 
+  const refreshSession = useCallback((): Promise<AuthUser> => {
+    if (refreshPromise.current) return refreshPromise.current;
+    const controller = beginRequest();
+    const request = (async () => {
+      try {
+        const response = await authApi.refresh(controller.signal);
+        controller.signal.throwIfAborted();
+        const nextSession = {
+          accessToken: response.accessToken,
+          expiresAt: Date.now() + response.expiresInSeconds * 1000,
+        };
+        sessionRef.current = nextSession;
+        setSession(nextSession);
+        return await verify(nextSession, controller);
+      } catch (error) {
+        controller.signal.throwIfAborted();
+        if (error instanceof ApiError && error.status === 401) clearSession();
+        else {
+          setUser(null);
+          setSessionUnavailable(true);
+          setIsRestoring(false);
+        }
+        throw error;
+      }
+    })();
+    refreshPromise.current = request;
+    void request.finally(() => {
+      if (refreshPromise.current === request) refreshPromise.current = null;
+    }).catch(() => {});
+    return request;
+  }, [beginRequest, clearSession, verify]);
+
   const retrySession = useCallback(async () => {
-    const current = sessionRef.current;
-    if (!current) return;
     try {
-      return await verify(current, beginRequest());
+      return await refreshSession();
     } catch {
-      // verify updated the session state or was superseded.
+      // The session is unavailable, expired, or this request was superseded.
     }
-  }, [beginRequest, verify]);
+  }, [refreshSession]);
 
   useEffect(() => {
+    try { localStorage.removeItem('library_auth_session'); } catch { /* storage may be disabled */ }
     void retrySession();
-    return () => activeRequest.current?.abort();
+    return () => {
+      activeRequest.current?.abort();
+      refreshPromise.current = null;
+    };
   }, [retrySession]);
+
+  useEffect(() => {
+    configureHttpClient({
+      getToken: () => user ? sessionRef.current?.accessToken ?? null : null,
+      onUnauthorized: async failedToken => {
+        if (sessionRef.current?.accessToken !== failedToken) return null;
+        try {
+          await refreshSession();
+          return sessionRef.current?.accessToken ?? null;
+        } catch {
+          return null;
+        }
+      },
+    });
+    return () => configureHttpClient({ getToken: () => null, onUnauthorized: () => {} });
+  }, [refreshSession, user]);
 
   // Public-site links open the existing account dialog after session restoration.
   useEffect(() => {
@@ -169,14 +173,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [isRestoring, sessionUnavailable, user]);
 
-  // Expire the session without re-rendering every auth consumer each second.
+  // Refresh before expiry; a sleeping tab also refreshes on its next 401.
   useEffect(() => {
     if (!session) return;
     const timer = window.setTimeout(() => {
-      if (sessionRef.current === session) clearSession();
-    }, Math.max(0, session.expiresAt - Date.now()));
+      if (sessionRef.current === session) void refreshSession().catch(() => {});
+    }, Math.max(0, session.expiresAt - Date.now() - 60_000));
     return () => window.clearTimeout(timer);
-  }, [session, clearSession]);
+  }, [session, refreshSession]);
 
   const login = useCallback(async (email: string, password: string): Promise<AuthUser> => {
     const controller = beginRequest();
@@ -193,7 +197,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       expiresAt: Date.now() + tokenRes.expiresInSeconds * 1000,
     };
     sessionRef.current = nextSession;
-    saveStoredSession(nextSession);
     setUser(null);
     setSession(nextSession);
 
@@ -202,6 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     clearSession();
+    void authApi.logout().catch(() => {});
   }, [clearSession]);
 
   const openSignInModal = useCallback(() => {

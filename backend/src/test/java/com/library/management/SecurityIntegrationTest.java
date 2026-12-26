@@ -177,7 +177,7 @@ class SecurityIntegrationTest extends PostgresIntegrationTest {
         assertEquals(200, login.statusCode());
         JsonNode loginJson = objectMapper.readTree(login.body());
         assertEquals("Bearer", loginJson.get("tokenType").asString());
-        assertEquals(1800L, loginJson.get("expiresInSeconds").asLong());
+        assertEquals(900L, loginJson.get("expiresInSeconds").asLong());
         String token = loginJson.get("accessToken").asString();
         assertFalse(token.isBlank());
 

@@ -24,6 +24,8 @@ public interface HoldRepository extends JpaRepository<Hold, Long> {
 
     boolean existsByBookIdAndStatusIn(Long bookId, Collection<HoldStatus> statuses);
 
+    boolean existsByBookId(Long bookId);
+
     boolean existsByBookIdAndMemberIdAndStatusIn(Long bookId, Long memberId, Collection<HoldStatus> statuses);
 
     List<Hold> findAllByStatusInOrderByPlacedAtAscIdAsc(Collection<HoldStatus> statuses);
@@ -47,8 +49,12 @@ public interface HoldRepository extends JpaRepository<Hold, Long> {
     @Query("SELECT h.book.id FROM Hold h WHERE h.id = :id")
     Optional<Long> findBookIdById(@Param("id") Long id);
 
-    @Query("SELECT DISTINCT h.book.id FROM Hold h WHERE h.status = :status AND h.expiresOn < :date ORDER BY h.book.id")
-    List<Long> findExpiredBookIds(@Param("status") HoldStatus status, @Param("date") LocalDate date);
+    @Query("""
+        SELECT DISTINCT h.book.id FROM Hold h
+        WHERE h.status = :status AND (h.expiresOn < :date OR h.member.active = false)
+        ORDER BY h.book.id
+        """)
+    List<Long> findReadyBookIdsNeedingCleanup(@Param("status") HoldStatus status, @Param("date") LocalDate date);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT h FROM Hold h WHERE h.id = :id")

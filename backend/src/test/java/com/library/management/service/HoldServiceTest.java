@@ -69,6 +69,7 @@ class HoldServiceTest {
 
         when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
         when(memberService.ensureMemberForEmail("bob@example.com", null)).thenReturn(member);
+        when(memberRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(member));
         when(holdRepository.existsByBookIdAndStatusIn(eq(1L), anyCollection())).thenReturn(false);
         when(loanRepository.existsByBookIdAndMemberIdAndReturnedOnIsNull(1L, 2L)).thenReturn(false);
         when(holdRepository.existsByBookIdAndMemberIdAndStatusIn(eq(1L), eq(2L), anyCollection())).thenReturn(false);
@@ -99,6 +100,7 @@ class HoldServiceTest {
 
         when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
         when(memberService.ensureMemberForEmail("bob@example.com", null)).thenReturn(member);
+        when(memberRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(member));
         when(holdRepository.existsByBookIdAndStatusIn(eq(1L), anyCollection())).thenReturn(false);
 
         assertThrows(
@@ -131,8 +133,11 @@ class HoldServiceTest {
         when(holdRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(readyHold));
         when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
         when(holdRepository.save(any(Hold.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(holdRepository.findFirstByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.WAITING))
-            .thenReturn(Optional.of(nextWaiting));
+        when(holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.READY_FOR_PICKUP))
+            .thenReturn(List.of());
+        when(holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.WAITING))
+            .thenReturn(List.of(nextWaiting));
+        when(memberRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(holder2));
 
         HoldResponse cancelled = holdService.cancelHold(20L, "alice@example.com", false);
 
@@ -143,8 +148,8 @@ class HoldServiceTest {
         // Now cancel the second ready hold with empty queue -> book returns to available shelf
         when(holdRepository.findBookIdById(21L)).thenReturn(Optional.of(1L));
         when(holdRepository.findByIdForUpdate(21L)).thenReturn(Optional.of(nextWaiting));
-        when(holdRepository.findFirstByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.WAITING))
-            .thenReturn(Optional.empty());
+        when(holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.WAITING))
+            .thenReturn(List.of());
         when(loanRepository.existsByBookIdAndReturnedOnIsNull(1L)).thenReturn(false);
 
         holdService.cancelHold(21L, "bob@example.com", false);

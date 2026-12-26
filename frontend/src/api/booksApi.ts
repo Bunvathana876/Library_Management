@@ -89,6 +89,10 @@ export const booksApi = {
     return apiRequest('/api/book-suggestions', { signal });
   },
 
+  dismissSuggestion(id: number): Promise<void> {
+    return apiRequest(`/api/book-suggestions/${id}`, { method: 'DELETE' });
+  },
+
   createBook(request: BookRequest, suggestionId?: number): Promise<Book> {
     const path = suggestionId ? `/api/books?suggestionId=${suggestionId}` : '/api/books';
     return apiRequest<Book>(path, {

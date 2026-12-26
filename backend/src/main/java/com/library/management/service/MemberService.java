@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -47,6 +48,7 @@ public class MemberService {
     private final LoanService loanService;
     private final CirculationPolicyProperties policy;
     private final com.library.management.repository.AppUserRepository users;
+    private final Clock clock;
 
     public MemberService(MemberRepository memberRepository) {
         this(memberRepository, null, null, null, CirculationPolicyProperties.defaults());
@@ -62,11 +64,19 @@ public class MemberService {
         this(memberRepository, loanRepository, holdRepository, loanService, policy, null);
     }
 
-    @Autowired
     public MemberService(MemberRepository memberRepository, LoanRepository loanRepository,
             HoldRepository holdRepository, LoanService loanService, CirculationPolicyProperties policy,
             com.library.management.repository.AppUserRepository users) {
+        this(memberRepository, loanRepository, holdRepository, loanService, policy, users,
+                Clock.systemDefaultZone());
+    }
+
+    @Autowired
+    public MemberService(MemberRepository memberRepository, LoanRepository loanRepository,
+            HoldRepository holdRepository, LoanService loanService, CirculationPolicyProperties policy,
+            com.library.management.repository.AppUserRepository users, Clock clock) {
         this.users = users;
+        this.clock = clock != null ? clock : Clock.systemDefaultZone();
         this.memberRepository = memberRepository;
         this.loanRepository = loanRepository;
         this.holdRepository = holdRepository;
@@ -108,7 +118,7 @@ public class MemberService {
 
         enrichMembers(List.of(member));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         List<Loan> activeEntities = loanRepository != null
             ? loanRepository.findAllByMemberIdAndReturnedOnIsNullOrderByDueOnAsc(member.getId())
             : List.of();
@@ -188,7 +198,7 @@ public class MemberService {
 
     @Transactional
     public Member updateMember(Long id, UpdateMemberRequest request) {
-        Member member = memberRepository.findById(id)
+        Member member = memberRepository.findByIdForUpdate(id)
             .orElseThrow(() -> new ResourceNotFoundException("Member", id));
 
         String email = request.email().trim().toLowerCase(Locale.ROOT);
@@ -230,7 +240,15 @@ public class MemberService {
             throw new BusinessRuleException("Cannot deactivate a member who currently has active checked-out books");
         }
 
+        if (active && member.getAccount() != null && !member.getAccount().isEnabled()) {
+            throw new BusinessRuleException("Enable the linked login account before reactivating this member");
+        }
+
         member.setActive(active);
+        if (!active && member.getAccount() != null
+                && member.getAccount().getRole() == com.library.management.model.UserRole.MEMBER) {
+            member.getAccount().setEnabled(false);
+        }
         Member saved = memberRepository.save(member);
         enrichMembers(List.of(saved));
         return saved;
@@ -255,10 +273,21 @@ public class MemberService {
             throw new BusinessRuleException("Cancel active holds for this member before deleting");
         }
 
+        if (memberRepository.hasNotifications(id)) {
+            throw new BusinessRuleException("Members with notification history cannot be deleted; deactivate the member instead");
+        }
         if (holdRepository != null) {
             holdRepository.deleteAllByMemberId(id);
         }
         memberRepository.delete(member);
+    }
+
+    @Transactional
+    public void syncAccountStatus(Long accountId, boolean enabled) {
+        memberRepository.findByAccountIdForUpdate(accountId).ifPresent(member -> {
+            member.setActive(enabled);
+            memberRepository.save(member);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -291,7 +320,7 @@ public class MemberService {
         if (members == null || members.isEmpty() || loanRepository == null || loanService == null) {
             return;
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         Map<Long, Integer> activeCounts = new HashMap<>();
         Map<Long, Integer> overdueCounts = new HashMap<>();
 

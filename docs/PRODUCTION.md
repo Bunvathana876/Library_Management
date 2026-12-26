@@ -15,7 +15,7 @@ Create a private env file outside Git (mode 0600). Use the production section of
 | MEMBER_HOST, PUBLIC_HOST | Distinct, fully qualified DNS names, without scheme, port or path. Both apps run at their origin root. |
 | TLS_DIRECTORY | Absolute path to the certificate directory. |
 | LIBRARY_DB_PASSWORD | Fresh random value, e.g. output of `openssl rand -hex 32`. The database requires at least 32 characters at startup. Retain the original value for an existing volume. |
-| LIBRARY_JWT_SECRET_BASE64 | Output of `openssl rand -base64 32`. Keep this signing key stable across restarts. |
+| LIBRARY_JWT_SECRET_BASE64 | Output of `openssl rand -base64 32`. Keep this signing key stable across restarts. It also derives the encryption key for queued email. |
 | LIBRARY_EMAIL_FROM | Provider-verified sender address. |
 | SPRING_MAIL_HOST, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD | Provider's authenticated STARTTLS submission settings. |
 | SPRING_MAIL_PORT | Provider port, default 587. |
@@ -26,6 +26,8 @@ Create a private env file outside Git (mode 0600). Use the production section of
 The production manifest sets the Spring profile and builds the member URL into the public site from MEMBER_HOST and HTTPS_PORT. Rebuild for a hostname or port change. The API uses this same URL for verification email. A fresh database has no development accounts. Existing verified accounts retain their roles after a database restore. Use the first-administrator procedure below after startup.
 
 Login returns 401 for invalid credentials and 429 when either budget is exhausted. An in-flight check reserves one place in each budget; successful authentication releases those places. A blocked retry leaves the expiry unchanged. All API replicas must use the same database, JWT signing key and limit settings. Flyway V13 creates the counter table automatically. Counters use two pools of 65,536 keyed buckets. Identifiers sharing a bucket can temporarily share a limit. Size the IP budget for users behind a shared library network. The API uses the request address supplied by the trusted HTTPS listener; keep the API port private.
+
+Login sets a same-origin HttpOnly refresh cookie; access tokens remain in browser memory. Keep the member site's `/api` cookie forwarding enabled at the HTTPS listener. Flyway V16 stores hashed refresh tokens. Flyway V15 stores encrypted pending email so SMTP outages do not block registration or notification requests. The worker retries temporary delivery failures; expired verification and reset messages are discarded. Retain the JWT secret when restoring a database with pending email, or those messages cannot be decrypted. Verify the SMTP provider and monitor delivery errors after release.
 
 ## First start and release checks
 

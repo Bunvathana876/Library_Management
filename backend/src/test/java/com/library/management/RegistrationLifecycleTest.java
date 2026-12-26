@@ -137,6 +137,23 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void staffCanRejectAnUnverifiedMembershipLinkWithoutCreatingAnAccount() throws Exception {
+        String email = email();
+        members.save(new Member("Existing reader", email));
+        assertEquals("STAFF_APPROVAL", verify(issue(email)));
+        UUID id = registrations.claims().stream().filter(claim -> claim.email().equals(email))
+                .findFirst().orElseThrow().id();
+        String path = "/api/membership-claims/" + id + "/reject";
+        AppUser reader = users.save(new AppUser(email(), "unused", UserRole.MEMBER));
+        AppUser staff = users.save(new AppUser(email(), "unused", UserRole.LIBRARIAN));
+        postBody(path, Map.of(), tokenFor(reader)).andExpect(status().isForbidden());
+        postBody(path, Map.of(), tokenFor(staff)).andExpect(status().isNoContent());
+        assertFalse(users.existsByEmail(email));
+        assertTrue(registrations.claims().stream().noneMatch(claim -> claim.id().equals(id)));
+        postBody(path, Map.of(), tokenFor(staff)).andExpect(status().isGone());
+    }
+
+    @Test
     void historicalProfileWaitsForAuthorizedApprovalAndPreservesItsIdentity() throws Exception {
         String email = email();
         Member offline = members.save(new Member("Desk name", email));
@@ -278,11 +295,19 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
                             null)
                     .andExpect(status().isAccepted());
         postBody("/api/auth/resend", Map.of("email", email), null)
-                .andExpect(status().isTooManyRequests());
-        // Use an isolated servlet peer to exercise the boundary without disturbing other tests.
-        sql.update(
-                "INSERT INTO registration_limits VALUES('verify:192.0.2.1',40,now()+interval '15"
-                    + " minutes')");
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
+        assertTrue(sql.queryForList("SELECT bucket FROM registration_limits", String.class)
+                .stream().noneMatch(bucket -> bucket.contains(email) || bucket.contains("192.0.2.1")));
+        // Fill the private verification bucket through the endpoint.
+        for (int i = 0; i < 40; i++) {
+            mvc.perform(post("/api/auth/verify")
+                    .with(req -> { req.setRemoteAddr("192.0.2.1"); return req; })
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of(
+                            "token", "a".repeat(43), "fullName", "Reader", "password", PASSWORD))))
+                .andExpect(status().isGone());
+        }
         mvc.perform(
                         post("/api/auth/verify")
                                 .with(
@@ -300,6 +325,7 @@ class RegistrationLifecycleTest extends PostgresIntegrationTest {
                                                         "Reader",
                                                         "password",
                                                         PASSWORD))))
-                .andExpect(status().isTooManyRequests());
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
     }
 }

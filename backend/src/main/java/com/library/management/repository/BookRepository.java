@@ -49,6 +49,9 @@ public interface BookRepository
         """, nativeQuery = true)
     List<Book> findWantToRead(long memberId);
 
+    @Query(value = "SELECT EXISTS(SELECT 1 FROM loans WHERE book_id = :id)", nativeQuery = true)
+    boolean hasLoanHistory(@Param("id") Long id);
+
     @org.springframework.data.jpa.repository.Modifying
     @Query(value = """
         INSERT INTO want_to_read (member_id, book_id) VALUES (:memberId, :bookId)

@@ -238,8 +238,9 @@ class LoanServiceTest {
         when(loanRepository.findBookIdById(20L)).thenReturn(Optional.of(1L));
         when(loanRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(loan));
         when(bookRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(book));
-        when(holdRepository.findFirstByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.WAITING))
-            .thenReturn(Optional.of(waitingHold));
+        when(holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.WAITING))
+            .thenReturn(List.of(waitingHold));
+        when(memberRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(holder));
         when(holdRepository.existsByBookIdAndStatusIn(eq(1L), anyCollection())).thenReturn(true);
         when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -338,8 +339,6 @@ class LoanServiceTest {
         when(loanRepository.findBookIdById(55L)).thenReturn(Optional.of(1L));
         when(loanRepository.findByIdForUpdate(55L)).thenReturn(Optional.of(overdueLoan));
         when(copyRepo.findByIdForUpdate(101L)).thenReturn(Optional.of(copy1));
-        when(holdRepository.findFirstByBookIdAndStatusOrderByPlacedAtAscIdAsc(1L, HoldStatus.WAITING))
-            .thenReturn(Optional.empty());
 
         LoanResponse returned = fullService.returnBook(55L);
         assertEquals(new BigDecimal("2.00"), returned.fineAmount());

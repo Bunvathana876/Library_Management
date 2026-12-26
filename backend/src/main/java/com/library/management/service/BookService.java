@@ -38,6 +38,7 @@ public class BookService {
     private final BookCopyRepository bookCopyRepository;
 
     private final BookSuggestionService suggestions;
+    private final HoldService holdService;
 
     public BookService(BookRepository bookRepository) {
         this(bookRepository, null, null, null);
@@ -47,14 +48,21 @@ public class BookService {
         this(bookRepository, holdRepository, null, null);
     }
 
-    @Autowired
     public BookService(
             BookRepository bookRepository,
             HoldRepository holdRepository,
             BookCopyRepository bookCopyRepository,
             BookSuggestionService suggestions
     ) {
+        this(bookRepository, holdRepository, bookCopyRepository, suggestions, null);
+    }
+
+    @Autowired
+    public BookService(BookRepository bookRepository, HoldRepository holdRepository,
+            BookCopyRepository bookCopyRepository, BookSuggestionService suggestions,
+            HoldService holdService) {
         this.suggestions = suggestions;
+        this.holdService = holdService;
         this.bookRepository = bookRepository;
         this.holdRepository = holdRepository;
         this.bookCopyRepository = bookCopyRepository;
@@ -202,6 +210,9 @@ public class BookService {
     public void deleteBook(Long id) {
         Book book = bookRepository.findByIdForUpdate(id)
             .orElseThrow(() -> new BookNotFoundException(id));
+        if (bookRepository.hasLoanHistory(id) || (holdRepository != null && holdRepository.existsByBookId(id))) {
+            throw new BusinessRuleException("Books with loan or hold history cannot be deleted.");
+        }
         bookRepository.delete(book);
     }
 
@@ -248,6 +259,9 @@ public class BookService {
         BookCopy saved = bookCopyRepository.save(
             new BookCopy(book, barcode, initialStatus, shelfLocation, conditionNotes)
         );
+        if (saved.getStatus() == BookCopyStatus.AVAILABLE && holdService != null) {
+            holdService.allocateAvailableCopy(book, saved);
+        }
         syncBookAvailability(book);
         return BookCopyResponse.from(saved);
     }
@@ -276,6 +290,18 @@ public class BookService {
                     "Use checkout or hold workflows to mark a copy as " + nextStatus.name()
                 );
             }
+            if ((nextStatus == BookCopyStatus.DAMAGED || nextStatus == BookCopyStatus.LOST)
+                    && holdRepository != null
+                    && holdRepository.existsByBookIdAndStatusIn(bookId, List.of(HoldStatus.WAITING))) {
+                boolean anotherCirculating = bookCopyRepository.findAllByBookIdOrderByIdAsc(bookId).stream()
+                    .anyMatch(other -> !other.getId().equals(copyId)
+                        && (other.getStatus() == BookCopyStatus.AVAILABLE
+                            || other.getStatus() == BookCopyStatus.LOANED
+                            || other.getStatus() == BookCopyStatus.ON_HOLD));
+                if (!anotherCirculating) {
+                    throw new BusinessRuleException("Resolve waiting holds before removing the last circulating copy.");
+                }
+            }
         }
 
         if (request != null) {
@@ -285,6 +311,9 @@ public class BookService {
         }
 
         BookCopy saved = bookCopyRepository.save(copy);
+        if (nextStatus == BookCopyStatus.AVAILABLE && holdService != null) {
+            holdService.allocateAvailableCopy(book, saved);
+        }
         syncBookAvailability(book);
         return BookCopyResponse.from(saved);
     }
@@ -303,6 +332,12 @@ public class BookService {
 
         if (copy.getStatus() == BookCopyStatus.LOANED || copy.getStatus() == BookCopyStatus.ON_HOLD) {
             throw new BusinessRuleException("Cannot delete a copy that is currently loaned or held for pickup");
+        }
+
+        if (copy.getStatus() == BookCopyStatus.AVAILABLE
+                && holdRepository != null
+                && holdRepository.existsByBookIdAndStatusIn(bookId, List.of(HoldStatus.WAITING))) {
+            throw new BusinessRuleException("Resolve waiting holds before deleting an available copy.");
         }
 
         List<BookCopy> allCopies = bookCopyRepository.findAllByBookIdOrderByIdAsc(bookId);

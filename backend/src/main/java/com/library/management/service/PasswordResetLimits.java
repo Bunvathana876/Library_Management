@@ -1,12 +1,14 @@
 package com.library.management.service;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.library.management.exception.RateLimitException;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -90,7 +92,8 @@ public class PasswordResetLimits {
                         windowSeconds,
                         maximum);
         if (expiry.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Try again later");
+            Timestamp until = db.queryForObject("SELECT until_at FROM password_reset_limits WHERE bucket=?", Timestamp.class, bucket);
+            throw new RateLimitException(Duration.between(Instant.now(), until.toInstant()).toSeconds() + 1);
         }
     }
 }

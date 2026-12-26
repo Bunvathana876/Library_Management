@@ -11,6 +11,8 @@ describe('MembershipClaims', () => {
 
   beforeAll(() => {
     (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
   });
 
   beforeEach(() => {
@@ -129,5 +131,26 @@ describe('MembershipClaims', () => {
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
       'Claim review service unavailable',
     );
+  });
+
+  it('rejects a claim after confirmation without requiring identity approval', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json([{ id: 'claim-2', memberId: 22,
+      applicantName: 'Unmatched Reader', email: 'reader@example.test' }]))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await act(async () => root.render(<MembershipClaims />));
+    await act(async () => {
+      container.querySelector('details')!.open = true;
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const reject = [...container.querySelectorAll('button')].find(
+      button => button.textContent?.trim() === 'Reject request')!;
+    await act(async () => reject.click());
+    const approveDialog = container.querySelector('dialog[open]')!;
+    const confirm = [...approveDialog.querySelectorAll('button')].find(
+      button => button.textContent?.trim() === 'Reject request')!;
+    await act(async () => confirm.click());
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/membership-claims/claim-2/reject',
+      expect.objectContaining({ method: 'POST' }));
+    expect(container.textContent).not.toContain('Unmatched Reader');
   });
 });

@@ -64,4 +64,10 @@ public class RegistrationController {
             @AuthenticationPrincipal Jwt staff) {
         service.approve(id, staff.getSubject());
     }
+
+    @PostMapping("/membership-claims/{id}/reject")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reject(@PathVariable UUID id, @AuthenticationPrincipal Jwt staff) {
+        service.reject(id, staff.getSubject());
+    }
 }

@@ -26,6 +26,11 @@ public class AccountService {
     private final PasswordEncoder encoder;
     private final MemberService memberService;
 
+    public AppUser findByEmail(String email) {
+        return users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
     public AccountService(
             AppUserRepository users,
             PasswordEncoder encoder,
@@ -101,7 +106,11 @@ public class AccountService {
         }
 
         user.setEnabled(enabled);
-        return toResponse(users.save(user));
+        AppUser saved = users.save(user);
+        if (saved.getRole() == UserRole.MEMBER) {
+            memberService.syncAccountStatus(saved.getId(), enabled);
+        }
+        return toResponse(saved);
     }
 
     @Transactional

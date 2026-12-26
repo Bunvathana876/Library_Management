@@ -11,12 +11,17 @@ import com.library.management.service.JwtService;
 import com.library.management.service.LoginLimits;
 import com.library.management.service.PasswordResetLimits;
 import com.library.management.service.PasswordResetService;
+import com.library.management.service.RefreshSessionService;
+import com.library.management.service.AccountPrincipal;
 import com.library.management.util.PasswordPolicy;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -32,6 +37,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+    private static final String REFRESH_COOKIE = "athenaeum_refresh";
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
@@ -39,6 +45,7 @@ public class AuthController {
     private final LoginLimits limits;
     private final PasswordResetService passwordResetService;
     private final PasswordResetLimits passwordResetLimits;
+    private final RefreshSessionService refreshSessions;
 
     public AuthController(
             AuthenticationManager authenticationManager,
@@ -48,15 +55,37 @@ public class AuthController {
             PasswordResetService passwordResetService,
             PasswordResetLimits passwordResetLimits
     ) {
+        this(authenticationManager, jwtService, accountService, limits,
+                passwordResetService, passwordResetLimits, null);
+    }
+
+    @Autowired
+    public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
+            AccountService accountService, LoginLimits limits,
+            PasswordResetService passwordResetService, PasswordResetLimits passwordResetLimits,
+            RefreshSessionService refreshSessions) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.accountService = accountService;
         this.limits = limits;
         this.passwordResetService = passwordResetService;
         this.passwordResetLimits = passwordResetLimits;
+        this.refreshSessions = refreshSessions;
     }
 
     @PostMapping("/login")
+    public LoginResponse loginHttp(@Valid @RequestBody LoginRequest request,
+            HttpServletRequest http, HttpServletResponse response) {
+        LoginResponse result = login(request, http);
+        if (refreshSessions != null) {
+            var account = accountService.findByEmail(request.email());
+            var issued = refreshSessions.issue(account.getId());
+            response.addHeader("Set-Cookie", cookie(issued.token(), http.isSecure(),
+                    RefreshSessionService.LIFETIME.getSeconds()));
+        }
+        return result;
+    }
+
     public LoginResponse login(
             @Valid @RequestBody LoginRequest request, HttpServletRequest http
     ) {
@@ -89,6 +118,33 @@ public class AuthController {
                 "Invalid email or password"
             );
         }
+    }
+
+    @PostMapping("/refresh")
+    public LoginResponse refresh(@CookieValue(name = REFRESH_COOKIE, required = false) String token,
+            HttpServletRequest http, HttpServletResponse response) {
+        var issued = refreshSessions.rotate(token);
+        var principal = new AccountPrincipal(issued.account());
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+                principal, null, principal.getAuthorities());
+        response.addHeader("Set-Cookie", cookie(issued.token(), http.isSecure(),
+                RefreshSessionService.LIFETIME.getSeconds()));
+        return new LoginResponse(jwtService.createToken(authentication), "Bearer",
+                jwtService.getAccessTokenExpirationSeconds());
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@CookieValue(name = REFRESH_COOKIE, required = false) String token,
+            HttpServletRequest http, HttpServletResponse response) {
+        refreshSessions.revoke(token);
+        response.addHeader("Set-Cookie", cookie("", http.isSecure(), 0));
+    }
+
+    private static String cookie(String token, boolean secure, long maxAge) {
+        return ResponseCookie.from(REFRESH_COOKIE, token)
+                .httpOnly(true).secure(secure).sameSite("Strict")
+                .path("/api/auth").maxAge(maxAge).build().toString();
     }
 
     @PostMapping("/forgot-password")

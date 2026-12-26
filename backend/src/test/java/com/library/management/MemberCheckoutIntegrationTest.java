@@ -80,6 +80,27 @@ class MemberCheckoutIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void staffCanDismissASuggestionWithoutAffectingTheCatalog() throws Exception {
+        Reader reader = register();
+        String title = "Dismiss " + UUID.randomUUID();
+        postJson("/api/me/book-suggestions", Map.of("title", title, "author", "QA"), reader.token())
+            .andExpect(status().isNoContent());
+        long id = body(mvc.perform(get("/api/book-suggestions")
+            .header("Authorization", "Bearer " + staffToken)).andExpect(status().isOk()))
+            .valueStream().filter(item -> item.get("title").asString().equals(title))
+            .findFirst().orElseThrow().get("id").asLong();
+        String path = "/api/book-suggestions/" + id;
+        mvc.perform(delete(path).header("Authorization", "Bearer " + reader.token()))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete(path).header("Authorization", "Bearer " + staffToken))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/me/book-suggestions").header("Authorization", "Bearer " + reader.token()))
+            .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(delete(path).header("Authorization", "Bearer " + staffToken))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
     void suggestionsReachStaffAndNotifyEachRequestingReaderOfTheExactNewBook() throws Exception {
         Reader reader = register(), second = register(), unrelated = register();
         String title = "Suggestion " + UUID.randomUUID();

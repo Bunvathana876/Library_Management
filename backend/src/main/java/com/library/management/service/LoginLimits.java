@@ -1,11 +1,12 @@
 package com.library.management.service;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import com.library.management.exception.RateLimitException;
+import java.time.Duration;
+import java.time.Instant;
 
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -69,7 +70,8 @@ public class LoginLimits {
             RETURNING until_at
             """, (row, index) -> row.getTimestamp(1), bucket, windowSeconds, maximum);
         if (expiry.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Try again later");
+            Timestamp until = db.queryForObject("SELECT until_at FROM login_limits WHERE bucket=?", Timestamp.class, bucket);
+            throw new RateLimitException(Duration.between(Instant.now(), until.toInstant()).toSeconds() + 1);
         }
         return new Slot(bucket, expiry.getFirst());
     }
