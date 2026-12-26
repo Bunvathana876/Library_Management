@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type RefObject } from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -93,10 +93,13 @@ export function BooksPage({
   const [availability, setAvailability] = useState<AvailabilityFilter>('all');
   const [internalCategory, setInternalCategory] = useState<string>('all');
   const selectedCategory = controlledCategory ?? internalCategory;
-  const setSelectedCategory = (next: string) => {
-    setInternalCategory(next);
-    onCategoryChange?.(next);
-  };
+  const setSelectedCategory = useCallback(
+    (next: string) => {
+      setInternalCategory(next);
+      onCategoryChange?.(next);
+    },
+    [onCategoryChange],
+  );
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('title-asc');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
@@ -169,7 +172,7 @@ export function BooksPage({
     if (selectedCategory !== 'all' && !availableCategories.includes(selectedCategory)) {
       setSelectedCategory('all');
     }
-  }, [availableCategories, selectedCategory]);
+  }, [availableCategories, selectedCategory, setSelectedCategory]);
 
   // If the selected year disappears (e.g. a temporary record was deleted), fall back cleanly
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { useWantToRead } from '@/hooks/useWantToRead';
 import { useConfirmation } from '@/hooks/useConfirmation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { booksApi } from '@/api/booksApi';
 import { holdsApi } from '@/api/holdsApi';
 import { loansApi } from '@/api/loansApi';
@@ -24,16 +24,26 @@ import { BottomNav } from '@/components/layout/BottomNav';
 import { Sidebar, type NavTab } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { ToastRegion } from '@/components/ui/ToastRegion';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ToastProvider, useToast } from '@/context/ToastContext';
-import { AdminUsersPage } from '@/pages/AdminUsersPage';
 import { BooksPage } from '@/pages/BooksPage';
-import { LoansPage } from '@/pages/LoansPage';
-import { MembersPage } from '@/pages/MembersPage';
-import { MyBookshelfPage } from '@/pages/MyBookshelfPage';
 import { OverviewPage } from '@/pages/OverviewPage';
+
+const AdminUsersPage = lazy(() =>
+  import('@/pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
+);
+const LoansPage = lazy(() =>
+  import('@/pages/LoansPage').then((m) => ({ default: m.LoansPage })),
+);
+const MembersPage = lazy(() =>
+  import('@/pages/MembersPage').then((m) => ({ default: m.MembersPage })),
+);
+const MyBookshelfPage = lazy(() =>
+  import('@/pages/MyBookshelfPage').then((m) => ({ default: m.MyBookshelfPage })),
+);
 import type {
   AuthUser,
   Book,
@@ -731,60 +741,68 @@ function LibraryWorkspace() {
             />
           ) : null}
 
-          {activeTab === 'bookshelf' ? (
-            <MyBookshelfPage
-              wantToRead={isAuthenticated && !isStaff ? wantToRead : undefined}
-              catalog={books}
-              onBorrowBook={setMemberBorrowBook}
-              onPlaceHold={handlePlaceHold}
-              bookshelf={bookshelf}
-              loading={loadingBookshelf}
-              errorMsg={bookshelfError}
-              onRetry={() => void fetchBookshelf()}
-              onRenewLoan={(loan) => handleRenewLoan(loan, true)}
-              onCancelHold={handleCancelHold}
-              onInspectBook={setInspectBookId}
-              onBrowseCatalog={() => setActiveTab('books')}
-            />
-          ) : null}
+          <Suspense
+            fallback={
+              <div className="empty-state" role="status" aria-live="polite">
+                <p>Loading section…</p>
+              </div>
+            }
+          >
+            {activeTab === 'bookshelf' ? (
+              <MyBookshelfPage
+                wantToRead={isAuthenticated && !isStaff ? wantToRead : undefined}
+                catalog={books}
+                onBorrowBook={setMemberBorrowBook}
+                onPlaceHold={handlePlaceHold}
+                bookshelf={bookshelf}
+                loading={loadingBookshelf}
+                errorMsg={bookshelfError}
+                onRetry={() => void fetchBookshelf()}
+                onRenewLoan={(loan) => handleRenewLoan(loan, true)}
+                onCancelHold={handleCancelHold}
+                onInspectBook={setInspectBookId}
+                onBrowseCatalog={() => setActiveTab('books')}
+              />
+            ) : null}
 
-          {activeTab === 'loans' ? (
-            <LoansPage
-              activeLoans={activeLoans}
-              overdueLoans={overdueLoans}
-              fineLoans={fineLoans}
-              activeHolds={activeHolds}
-              loading={loadingStaffData}
-              onBorrowBook={() => handleOpenBorrow()}
-              onOpenScanner={handleOpenScanner}
-              onRequestReturnLoan={setReturningLoan}
-              onRenewLoan={(loan) => handleRenewLoan(loan, false)}
-              onPayFine={handlePayFine}
-              onWaiveFine={handleWaiveFine}
-              onFulfillHold={handleFulfillHold}
-              onCancelHold={handleCancelHold}
-            />
-          ) : null}
+            {activeTab === 'loans' ? (
+              <LoansPage
+                activeLoans={activeLoans}
+                overdueLoans={overdueLoans}
+                fineLoans={fineLoans}
+                activeHolds={activeHolds}
+                loading={loadingStaffData}
+                onBorrowBook={() => handleOpenBorrow()}
+                onOpenScanner={handleOpenScanner}
+                onRequestReturnLoan={setReturningLoan}
+                onRenewLoan={(loan) => handleRenewLoan(loan, false)}
+                onPayFine={handlePayFine}
+                onWaiveFine={handleWaiveFine}
+                onFulfillHold={handleFulfillHold}
+                onCancelHold={handleCancelHold}
+              />
+            ) : null}
 
-          {activeTab === 'members' ? (
-            <MembersPage
-              members={members}
-              activeLoans={activeLoans}
-              loading={loadingStaffData}
-              onRegisterMember={() => {
-                setEditingMember(null);
-                setMemberModalOpen(true);
-              }}
-              onEditMember={(member) => {
-                setEditingMember(member);
-                setMemberModalOpen(true);
-              }}
-              onInspectMember={(member) => setInspectMemberId(member.id)}
-              onBorrowForMember={(member) => handleOpenBorrow({ memberId: member.id })}
-            />
-          ) : null}
+            {activeTab === 'members' ? (
+              <MembersPage
+                members={members}
+                activeLoans={activeLoans}
+                loading={loadingStaffData}
+                onRegisterMember={() => {
+                  setEditingMember(null);
+                  setMemberModalOpen(true);
+                }}
+                onEditMember={(member) => {
+                  setEditingMember(member);
+                  setMemberModalOpen(true);
+                }}
+                onInspectMember={(member) => setInspectMemberId(member.id)}
+                onBorrowForMember={(member) => handleOpenBorrow({ memberId: member.id })}
+              />
+            ) : null}
 
-          {activeTab === 'admin' ? <AdminUsersPage /> : null}
+            {activeTab === 'admin' ? <AdminUsersPage /> : null}
+          </Suspense>
         </main>
       </div>
 
@@ -958,12 +976,14 @@ function LibraryWorkspace() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <LibraryWorkspace />
-        </AuthProvider>
-      </ToastProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <LibraryWorkspace />
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
