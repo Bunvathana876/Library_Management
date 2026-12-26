@@ -1,10 +1,11 @@
-
 # Stage 1 — Compile the application
 FROM maven:3.9-eclipse-temurin-21 AS build
 
 WORKDIR /app
 
 COPY pom.xml .
+RUN mvn -B dependency:resolve
+
 COPY src ./src
 
 # Tests run separately in CI before deployment.
@@ -20,8 +21,8 @@ COPY --from=build \
     /app/target/library-management-*.jar \
     app.jar
 
-EXPOSE 8080
+EXPOSE 8080 8081
 
 USER 10001
 
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/app.jar"]

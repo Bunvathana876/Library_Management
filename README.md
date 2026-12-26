@@ -11,7 +11,7 @@
 
 A full-stack **Athenaeum Library Management System** combining a **Spring Boot 4.2 / Java 21** REST API, a **React 19 + TypeScript** member and staff application (`frontend/`), and the **Athenaeum** public visitor website (`public-website/`).
 
-The platform supports multi-copy book catalogs, email-verified member registration, self-service password reset, physical circulation workflows (loans, renewals, FIFO holds, fines, barcode/QR scanning), personal reading lists and book suggestions, encrypted queued SMTP delivery, rotating HttpOnly refresh sessions, automated Flyway database migrations (`V1–V16`), hardened HTTPS Nginx production routing, and role-based JWT security.
+The platform supports multi-copy book catalogs, email-verified member registration, self-service password reset, physical circulation workflows (loans, renewals, FIFO holds, fines, barcode/QR scanning), personal reading lists and book suggestions, encrypted queued SMTP delivery, rotating HttpOnly refresh sessions, automated Flyway database migrations (`V1–V17`), structured ECS JSON observability + internal Prometheus metrics, hardened HTTPS Nginx production routing, and role-based JWT security.
 
 ---
 
@@ -38,9 +38,9 @@ The platform supports multi-copy book catalogs, email-verified member registrati
 ## 🏛 Overview & Architecture
 
 The project has three application workspaces:
-- **`public-website/`**: The Athenaeum visitor website featuring a warm editorial reading-room layout, live public book discovery, subject browsing, category shelves, reader guides, and direct links into the member application. Start it with `docker compose up -d --build frontend public-website` and open `http://localhost:3200`. See [the public website guide](public-website/README.md).
-- **`backend/`**: Spring Boot 4.2 REST service handling business logic, PostgreSQL persistence, Flyway migrations (`V1–V16`), AES-GCM encrypted queued SMTP delivery, HMAC-bucketed rate limiting (`Retry-After`), and rotating refresh-cookie + HS256 JWT security.
-- **`frontend/`**: React 19 Single Page Application for readers, librarians, and administrators, built with Vite, TypeScript, and accessible CSS design tokens.
+- **`public-website/`**: The Athenaeum visitor website featuring a warm editorial reading-room layout, live public book discovery, subject browsing, category shelves, dynamic per-book/library SEO (`og:image`, canonical links, JSON-LD, `sitemap.xml`), configurable library contact details, reader guides, and direct links into the member application. Start it with `docker compose up -d --build frontend public-website` and open `http://localhost:3200`. See [the public website guide](public-website/README.md).
+- **`backend/`**: Spring Boot 4.2 REST service handling business logic, PostgreSQL persistence with N+1-free `@EntityGraph`/batched queries and read-only `GET` paths, Flyway migrations (`V1–V17`), PostgreSQL advisory locks for scheduled jobs & suggestions, AES-GCM encrypted queued SMTP delivery, HMAC-bucketed rate limiting (`Retry-After`), ECS JSON structured logs + `X-Request-Id` correlation + internal-only Prometheus metrics, and rotating refresh-cookie + HS256 JWT security.
+- **`frontend/`**: React 19 Single Page Application for readers, librarians, and administrators, built with Vite, TypeScript, ESLint, `ErrorBoundary` recovery, `React.lazy` route splitting, self-hosted fonts (`font-src 'self'`), and accessible CSS design tokens.
 
 ```text
 Public Website (:3200)                   Member & Staff SPA (:3000 / :5173)
@@ -55,7 +55,7 @@ Spring Boot REST API (http://127.0.0.1:8080)
    │  Enforces RBAC, circulation locks, loan limits, holds, and fine rules
    ▼
 PostgreSQL 17 Database (127.0.0.1:5545 or Docker internal :5432)
-   │  Flyway versioned schema migrations (V1–V16)
+   │   Flyway versioned schema migrations (V1–V17)
 ```
 
 > **Note on CORS**: Because Vite (in development) and Nginx (in staging/production) proxy `/api` and `/actuator` requests on the same origin, no wildcard CORS configuration is required.
@@ -81,7 +81,7 @@ library-management/
 │   │   │   ├── application-local.properties
 │   │   │   ├── application-staging.properties
 │   │   │   ├── application-production.properties
-│   │   │   └── db/migration/             # Flyway SQL migrations (V1–V16)
+│   │   │   └── db/migration/             # Flyway SQL migrations (V1–V17)
 │   │   └── test/                         # JUnit 5 unit tests & Testcontainers PostgreSQL integration/lifecycle tests
 │   ├── Dockerfile                        # Multi-stage Temurin 21 container image
 │   ├── pom.xml                           # Maven project dependencies
@@ -113,8 +113,9 @@ library-management/
 │
 ├── deploy/                               # Hardened HTTPS Nginx template (production.nginx.conf.template)
 ├── docs/                                 # Production/staging runbooks, readiness checklist (update.md) & verification reports
-├── scripts/                              # Staging smoke checks (staging_smoke.py) & responsive UI audit
-├── .github/workflows/ci.yml              # GitHub Actions CI (backend, frontend + public-website matrix, Compose)
+├── scripts/                              # Ops automation (backup_db.sh, restore_drill.sh, renew_tls.sh) & staging_smoke.py
+├── .github/dependabot.yml                # Weekly Maven, npm, Docker & GitHub Actions update checks
+├── .github/workflows/ci.yml              # GitHub Actions CI (backend, frontend + public-website lint/audit/tests, Compose, Docker builds)
 ├── .env.example                          # Template for local and production environment variables
 ├── compose.yaml                          # Local full-stack Docker Compose (db, api, frontend, public-website, optional mailpit)
 ├── compose.staging.yaml                  # Isolated production-profile staging Compose stack
@@ -167,8 +168,8 @@ library-management/
   - Accessible native `<dialog>` wrappers with keyboard navigation (Esc, focus containment), clean user-facing error copy without internal stack leaks, non-blocking HTML `popover="manual"` toast notifications, and responsive desktop/tablet/mobile layouts.
 
 - **🧪 Comprehensive Automated Testing**:
-  - Spring Boot 4.2 unit, controller slice, concurrency, Flyway migration (`V1–V14`), security, and lifecycle tests using **Testcontainers** with real PostgreSQL 17 instances.
-  - Vitest + TypeScript coverage across all pages, forms, workflows, and security headers in both `frontend/` and `public-website/` (plus ESLint in `public-website/`).
+  - Spring Boot 4.2 unit, controller slice, concurrency, query-performance (Hibernate `Statistics`), Flyway migration (`V1–V17`), security, and lifecycle tests using **Testcontainers** with real PostgreSQL 17 instances.
+  - Vitest + TypeScript + ESLint coverage across all pages, forms, workflows, ErrorBoundaries, SEO metadata, and security headers in both `frontend/` and `public-website/`.
   - RFC 7807 / RFC 9457 `ProblemDetail` standard error responses.
 
 ---
@@ -181,7 +182,7 @@ library-management/
 | **Language** | Java | 21 (LTS) | Modern language features (Records, Pattern Matching) |
 | **Security** | Spring Security & OAuth2 Resource Server | Managed by Spring Boot 4.2 | Stateless JWT auth, token revocation, and RBAC |
 | **Database** | PostgreSQL | 17 | Relational persistence with foreign key integrity |
-| **Migrations** | Flyway | Managed by Spring Boot 4.2 | Version-controlled SQL database migrations (`V1–V16`) |
+| **Migrations** | Flyway | Managed by Spring Boot 4.2 | Version-controlled SQL database migrations (`V1–V17`) |
 | **Testing (Backend)** | JUnit 5 & Testcontainers | Managed by Spring Boot 4.2 | Unit tests & real containerized PostgreSQL tests |
 | **Frontend Framework** | React | 19.1 (`frontend`) / 19.3 (`public-website`) | Component-based interactive UI |
 | **Language** | TypeScript | 5.8 (`frontend`) / 5.9 (`public-website`) | Full type safety matching backend DTOs |
@@ -518,9 +519,10 @@ For production TLS, hostname, and SMTP credentials (`MEMBER_HOST`, `PUBLIC_HOST`
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main` or `feature/**` branches:
 
 - The backend runs `./mvnw -B verify` on Java 21 with PostgreSQL 17 Testcontainers.
-- The member app and public website each run a clean `npm ci`, ESLint (`--if-present`), TypeScript checks, Vitest, and a production build on Node.js 24 (building `public-website` against a test HTTPS member origin).
+- The member app and public website each run a clean `npm ci`, `npm audit --omit=dev --audit-level=high`, strict `npm run lint`, TypeScript checks, Vitest, and a production build on Node.js 24 (building `public-website` against a test HTTPS member origin).
 - A required summary job verifies both frontend builds succeed.
 - Docker Compose validates `compose.yaml`, `compose.staging.yaml`, and `compose.production.yaml`.
+- A `Docker Image Builds` job builds the `backend`, `frontend`, and `public-website` container images on every PR.
 
 ---
 

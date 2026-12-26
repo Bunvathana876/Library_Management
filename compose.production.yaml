@@ -1,8 +1,20 @@
 # Standalone production stack. See docs/PRODUCTION.md.
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
     environment:
       POSTGRES_DB: library_db
       POSTGRES_USER: library_user
@@ -27,6 +39,12 @@ services:
   api:
     build: ./backend
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.5"
     environment:
       SPRING_PROFILES_ACTIVE: production
       SPRING_CONFIG_IMPORT: ""
@@ -37,6 +55,10 @@ services:
       LIBRARY_LOGIN_ACCOUNT_LIMIT: ${LIBRARY_LOGIN_ACCOUNT_LIMIT:-5}
       LIBRARY_LOGIN_IP_LIMIT: ${LIBRARY_LOGIN_IP_LIMIT:-30}
       LIBRARY_LOGIN_WINDOW_SECONDS: ${LIBRARY_LOGIN_WINDOW_SECONDS:-300}
+      LIBRARY_PASSWORD_RESET_ACCOUNT_LIMIT: ${LIBRARY_PASSWORD_RESET_ACCOUNT_LIMIT:-5}
+      LIBRARY_PASSWORD_RESET_IP_LIMIT: ${LIBRARY_PASSWORD_RESET_IP_LIMIT:-30}
+      LIBRARY_PASSWORD_RESET_SUBMIT_IP_LIMIT: ${LIBRARY_PASSWORD_RESET_SUBMIT_IP_LIMIT:-40}
+      LIBRARY_PASSWORD_RESET_WINDOW_SECONDS: ${LIBRARY_PASSWORD_RESET_WINDOW_SECONDS:-900}
       LIBRARY_EMAIL_ENABLED: "true"
       LIBRARY_EMAIL_FROM: ${LIBRARY_EMAIL_FROM:?Set the verified sender}
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:?Set the SMTP provider hostname}
@@ -49,7 +71,7 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: [CMD, curl, --fail, --silent, http://localhost:8080/actuator/health/readiness]
+      test: [CMD, curl, --fail, --silent, http://localhost:8081/actuator/health/readiness]
       interval: 10s
       timeout: 5s
       start_period: 60s
@@ -69,6 +91,12 @@ services:
         VITE_LIBRARY_PHONE: ${VITE_LIBRARY_PHONE:-}
         VITE_LIBRARY_EMAIL: ${VITE_LIBRARY_EMAIL:-}
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
     networks: [web]
     healthcheck:
       test: [CMD, wget, -q, --spider, http://127.0.0.1/]
@@ -79,6 +107,12 @@ services:
   frontend:
     build: ./frontend
     restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
     environment:
       MEMBER_HOST: ${MEMBER_HOST:?Set the member hostname}
       PUBLIC_HOST: ${PUBLIC_HOST:?Set a different public website hostname}

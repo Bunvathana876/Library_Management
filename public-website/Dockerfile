@@ -22,7 +22,7 @@ ENV VITE_LIBRARY_EMAIL=$VITE_LIBRARY_EMAIL
 ARG MEMBER_BUILD_MODE=production
 RUN npm run build -- --mode "$MEMBER_BUILD_MODE"
 
-FROM nginx:alpine
+FROM nginx:1.27-alpine
 ARG MEMBER_BUILD_MODE=production
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 RUN if [ "$MEMBER_BUILD_MODE" = production ]; then sed -i '/add_header X-Robots-Tag /d' /etc/nginx/conf.d/default.conf; fi
