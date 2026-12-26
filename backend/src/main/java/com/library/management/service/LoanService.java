@@ -31,9 +31,11 @@ import java.time.Instant;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -392,9 +394,10 @@ public class LoanService {
 
     @Transactional(readOnly = true)
     public List<LoanResponse> getActiveLoans() {
-        Set<Long> booksWithHolds = findBooksWithActiveHolds();
+        LocalDate today = LocalDate.now(clock);
         List<Loan> active = loanRepository.findAllByReturnedOnIsNullOrderByDueOnAsc();
-        Map<Long, Boolean> blockedCache = computeBlockedMap(active, LocalDate.now(clock));
+        Set<Long> booksWithHolds = findBooksWithActiveHolds(active);
+        Map<Long, Boolean> blockedCache = computeBlockedMap(active, active, today);
         return active.stream()
             .map(loan -> toResponse(
                 loan,
@@ -408,10 +411,10 @@ public class LoanService {
 
     @Transactional(readOnly = true)
     public List<LoanResponse> getOverdueLoans() {
-        Set<Long> booksWithHolds = findBooksWithActiveHolds();
         LocalDate today = LocalDate.now(clock);
         List<Loan> overdue = loanRepository.findAllByReturnedOnIsNullAndDueOnBeforeOrderByDueOnAsc(today);
-        Map<Long, Boolean> blockedCache = computeBlockedMap(overdue, today);
+        Set<Long> booksWithHolds = findBooksWithActiveHolds(overdue);
+        Map<Long, Boolean> blockedCache = computeBlockedMap(overdue, overdue, today);
         return overdue.stream()
             .map(loan -> toResponse(
                 loan,
@@ -426,7 +429,6 @@ public class LoanService {
     @Transactional(readOnly = true)
     public List<LoanResponse> getFineLoans() {
         LocalDate today = LocalDate.now(clock);
-        Set<Long> booksWithHolds = findBooksWithActiveHolds();
 
         List<Loan> settledOrUnpaidReturned = loanRepository.findAllByFineStatusNotOrderByIdDesc(FineStatus.NONE);
         List<Loan> activeOverdue = loanRepository.findAllByReturnedOnIsNullAndDueOnBeforeOrderByDueOnAsc(today);
@@ -439,13 +441,17 @@ public class LoanService {
             combined.putIfAbsent(l.getId(), l);
         }
 
-        return combined.values().stream()
+        Collection<Loan> allLoans = combined.values();
+        Set<Long> booksWithHolds = findBooksWithActiveHolds(allLoans);
+        Map<Long, Boolean> blockedCache = computeBlockedMap(allLoans, activeOverdue, today);
+
+        return allLoans.stream()
             .map(loan -> toResponse(
                 loan,
                 booksWithHolds.contains(loan.getBook().getId()),
                 null,
                 policy.getDailyFineRate(),
-                isFineBlocked(loan.getMember().getId(), today)
+                blockedCache.getOrDefault(loan.getMember().getId(), false)
             ))
             .toList();
     }
@@ -504,6 +510,44 @@ public class LoanService {
             }
         }
         return total.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, BigDecimal> calculateUnpaidFinesByMemberIds(
+            Collection<Long> memberIds,
+            LocalDate today,
+            List<Loan> preloadedActiveLoans
+    ) {
+        if (memberIds == null || memberIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, BigDecimal> totals = new HashMap<>();
+        for (Long id : memberIds) {
+            if (id != null) {
+                totals.put(id, BigDecimal.ZERO);
+            }
+        }
+        if (totals.isEmpty()) {
+            return Map.of();
+        }
+        for (Object[] row : loanRepository.sumFineAmountByMemberIdsAndFineStatus(totals.keySet(), FineStatus.UNPAID)) {
+            if (row != null && row.length >= 2 && row[0] instanceof Long memberId && row[1] instanceof BigDecimal sum) {
+                totals.merge(memberId, sum, BigDecimal::add);
+            }
+        }
+        List<Loan> activeLoans = preloadedActiveLoans != null
+            ? preloadedActiveLoans
+            : loanRepository.findAllByMemberIdInAndReturnedOnIsNull(totals.keySet());
+        for (Loan loan : activeLoans) {
+            if (loan.getMember() == null || loan.getMember().getId() == null) continue;
+            Long memberId = loan.getMember().getId();
+            if (!totals.containsKey(memberId)) continue;
+            if (loan.getDueOn() != null && loan.getDueOn().isBefore(today)) {
+                totals.merge(memberId, calculateAccruedFine(loan, today), BigDecimal::add);
+            }
+        }
+        totals.replaceAll((id, amt) -> amt.setScale(2, RoundingMode.HALF_UP));
+        return totals;
     }
 
     public boolean isFineBlocked(Long memberId, LocalDate today) {
@@ -617,12 +661,23 @@ public class LoanService {
         book.setAvailable(anyAvail);
     }
 
-    private Map<Long, Boolean> computeBlockedMap(List<Loan> loans, LocalDate today) {
+    private Map<Long, Boolean> computeBlockedMap(Collection<Loan> loans, List<Loan> activeOverdueLoans, LocalDate today) {
+        List<Long> memberIds = loans.stream()
+            .map(Loan::getMember)
+            .filter(Objects::nonNull)
+            .map(Member::getId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, BigDecimal> unpaidTotals = calculateUnpaidFinesByMemberIds(memberIds, today, activeOverdueLoans);
+        BigDecimal threshold = policy.getFineBlockThreshold();
         Map<Long, Boolean> map = new HashMap<>();
-        for (Loan l : loans) {
-            if (l.getMember() != null && l.getMember().getId() != null) {
-                map.computeIfAbsent(l.getMember().getId(), id -> isFineBlocked(id, today));
-            }
+        for (Long memberId : memberIds) {
+            BigDecimal unpaid = unpaidTotals.getOrDefault(memberId, BigDecimal.ZERO);
+            map.put(memberId, unpaid.compareTo(threshold) >= 0);
         }
         return map;
     }
@@ -634,10 +689,20 @@ public class LoanService {
         return holdRepository.existsByBookIdAndStatusIn(bookId, ACTIVE_HOLD_STATUSES);
     }
 
-    private Set<Long> findBooksWithActiveHolds() {
-        if (holdRepository == null) {
+    private Set<Long> findBooksWithActiveHolds(Collection<Loan> loans) {
+        if (holdRepository == null || loans == null || loans.isEmpty()) {
             return Set.of();
         }
-        return holdRepository.findBookIdsByStatusIn(ACTIVE_HOLD_STATUSES);
+        List<Long> bookIds = loans.stream()
+            .map(Loan::getBook)
+            .filter(Objects::nonNull)
+            .map(Book::getId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+        if (bookIds.isEmpty()) {
+            return Set.of();
+        }
+        return holdRepository.findBookIdsByBookIdInAndStatusIn(bookIds, ACTIVE_HOLD_STATUSES);
     }
 }

@@ -184,57 +184,49 @@ Do not weaken or remove these existing safeguards while implementing updates:
 
 ### Phase 2 — Database & Scalability (Before Growing Past ~500 Books/Members)
 
-- [ ] **Step 12 — Eliminate N+1 Query Bombs Across Loans, Members, Holds & Books**
-  - **Why it matters:** Current list endpoints multiply SQL queries linearly with record counts:
+- [x] **Step 12 — Eliminate N+1 Query Bombs Across Loans, Members, Holds & Books**
+  - **Why it matters:** Current list endpoints multiplied SQL queries linearly with record counts:
     - `Loan.java` and `Hold.java` define `LAZY` `@ManyToOne` associations (`book`, `copy`, `member`) fetched without `@EntityGraph` or `JOIN FETCH`, firing up to 3 extra queries per row during DTO mapping.
-    - `LoanService.getFineLoans()` (lines 446–454) calls `isFineBlocked()` per row without caching; `getActiveLoans()` and `getOverdueLoans()` fire 2 queries per distinct member in `computeBlockedMap` (lines 616–624).
-    - `MemberService.enrichMembers()` (lines 290–327) loads **every active loan in the entire database** even when inspecting a single member (`getMemberDetail`), then fires 2 queries (`calculateUnpaidFines`) per member—1,000 members trigger ~2,000+ SQL queries on `GET /api/members`.
-    - `HoldService.getBookshelf()` (lines 281, 305–311, 416–427) and `BookService.enrichBookSummaries()` (line 399) scan all active holds globally instead of filtering to the requested `bookIds`.
-  - **Exact location:** `LoanRepository.java`, `HoldRepository.java`, `LoanService.java`, `MemberService.java`, `HoldService.java`, `BookService.java`.
+    - `LoanService.getFineLoans()` called `isFineBlocked()` per row without caching; `getActiveLoans()` and `getOverdueLoans()` fired 2 queries per distinct member in `computeBlockedMap`.
+    - `MemberService.enrichMembers()` loaded **every active loan in the entire database** even when inspecting a single member (`getMemberDetail`), then fired 2 queries (`calculateUnpaidFines`) per member.
+    - `HoldService.getBookshelf()` and `BookService.enrichBookSummaries()` scanned all active holds globally instead of filtering to the requested `bookIds`.
+  - **Exact location:** `LoanRepository.java`, `HoldRepository.java`, `LoanService.java`, `MemberService.java`, `HoldService.java`, `BookService.java`, `QueryPerformanceIntegrationTest.java`.
   - **How to update:**
-    1. Add `@EntityGraph(attributePaths = {"book", "copy", "member"})` on list queries in `LoanRepository` and `HoldRepository`.
-    2. Replace per-member fine calculations with batched SQL aggregations (`GROUP BY member_id`).
-    3. Scope `MemberService.getMemberDetail(id)` strictly to that member's loans instead of scanning `findAllByReturnedOnIsNullOrderByDueOnAsc()`.
-    4. Filter active hold and queue-position queries to the relevant `bookIds` (calculating positions in one SQL `ROW_NUMBER() OVER (PARTITION BY book_id ORDER BY placed_at, id)` query).
-    5. Add an integration test asserting bounded SQL statement counts via Hibernate `Statistics`.
+    1. Added `@EntityGraph(attributePaths = {"book", "copy", "member"})` on list queries in `LoanRepository` and `HoldRepository`.
+    2. Replaced per-member fine calculations with batched SQL aggregation (`LoanRepository.sumFineAmountByMemberIdsAndFineStatus`) and `LoanService.calculateUnpaidFinesByMemberIds(...)`.
+    3. Scoped `MemberService.enrichMembers()` and `getMemberDetail(id)` strictly to the requested `memberIds` instead of scanning all active loans globally.
+    4. Filtered active hold and queue-position queries to the relevant `bookIds` in batched queries (`findBookIdsByBookIdInAndStatusIn`, `findBookIdsByBookIdInAndStatus`, `findHoldIdsByBookIdsAndStatusOrdered`).
+    5. Added `QueryPerformanceIntegrationTest` asserting bounded SQL statement counts via Hibernate `Statistics`.
 
-- [ ] **Step 13 — Stop Running Write Locks & Transactions on `GET` Endpoints**
+- [x] **Step 13 — Stop Running Write Locks & Transactions on `GET` Endpoints**
   - **Why it matters:**
-    - `HoldService.getBookshelf()` (lines 251–258) and `HoldService.getActiveHoldsForDesk()` (lines 222–225) are read-write `@Transactional` methods calling `expireStaleReadyHoldsInternal()` on every `GET /api/me/bookshelf` and `GET /api/holds/active`—taking `FOR UPDATE` row locks across books and inserting notifications during read traffic.
-    - `MemberPortalController.getWantToRead()` (line 48 — `GET /api/me/want-to-read`) and `BookSuggestionController.mine()` (line 36 — `GET /api/me/book-suggestions`) call `memberService.ensureMemberForEmail(...)`, which acquires a `PESSIMISTIC_WRITE` (`FOR UPDATE`) lock on `app_users` (line 276 of `MemberService.java`) on every read request.
-  - **Exact location:** `HoldService.java` (lines 222–258), `MemberPortalController.java` (line 48), `BookSuggestionController.java` (line 36), `MemberService.java` (lines 273–288).
+    - `HoldService.getBookshelf()` and `HoldService.getActiveHoldsForDesk()` were read-write `@Transactional` methods calling `expireStaleReadyHoldsInternal()` on every `GET /api/me/bookshelf` and `GET /api/holds/active`—taking `FOR UPDATE` row locks across books and inserting notifications during read traffic.
+    - `MemberPortalController.getWantToRead()` and `BookSuggestionController.mine()` called `memberService.ensureMemberForEmail(...)`, which acquired a `PESSIMISTIC_WRITE` (`FOR UPDATE`) lock on `app_users` on every read request.
+  - **Exact location:** `HoldService.java`, `MemberPortalController.java`, `BookSuggestionController.java`, `MemberService.java`, `application.properties`.
   - **How to update:**
-    1. Mark `getBookshelf` and `getActiveHoldsForDesk` `@Transactional(readOnly = true)`, raise `hold-expiry-cron` frequency (e.g., every 15 minutes instead of once daily at 2 AM), and keep on-demand expiration strictly in write operations (`borrow`, `placeHold`, `fulfillReadyHold`, `cancelHold`).
-    2. Use a read-only member lookup (`@Transactional(readOnly = true)`) for `GET` endpoints in `MemberPortalController`, `BookSuggestionController`, and `HoldService.getBookshelf`, falling back to `ensureMemberForEmail` only if no linked profile exists yet.
+    1. Marked `HoldService.getBookshelfForMember` and `HoldService.getActiveHoldsForDesk` `@Transactional(readOnly = true)`, raised default `app.scheduling.hold-expiry-cron` to every 15 minutes (`0 */15 * * * *`), and kept on-demand expiration strictly in write operations (`borrow`, `placeHold`, `fulfillReadyHold`, `cancelHold`).
+    2. Added read-only `MemberService.findLinkedMemberForEmail(...)` (`@Transactional(readOnly = true)`) for `GET` endpoints in `MemberPortalController`, `BookSuggestionController`, and `HoldService.getBookshelf`, falling back to `ensureMemberForEmail` only if no linked profile exists yet.
 
-- [ ] **Step 14 — Implement Server-Side Pagination, Sorting, SQL Filtering & Response DTOs**
+- [ ] **Step 14 — Implement Server-Side Pagination, Sorting, SQL Filtering & Response DTOs** *(Non-breaking SQL category filtering in `BookRepository` and scoped `pg_advisory_xact_lock` in `BookSuggestionService` completed; breaking `PageResponse<T>` API contract migration deferred until catalog scale requires it)*
   - **Why it matters:**
     - `GET /api/books`, `GET /api/members`, `GET /api/loans/*`, `GET /api/holds/active`, and `GET /api/admin/users` return entire database tables unbounded with no `LIMIT`/`OFFSET`.
-    - `BookService.getAllBooks()` (lines 82–87) filters `category` in Java memory after fetching all rows, and `BookRepository.searchBooks` (lines 24–36) runs leading-wildcard `LIKE '%...%'` across 6 columns (causing full table scans).
+    - `BookRepository.searchBooks` runs leading-wildcard `LIKE '%...%'` across 6 columns (causing full table scans at very large catalog sizes).
     - `BookController` and `MemberController` serialize JPA `@Entity` classes (`Book`, `Member`) directly instead of response DTOs.
-    - `BookSuggestionService.lockQueue()` (line 23) issues `LOCK TABLE book_suggestions IN SHARE ROW EXCLUSIVE MODE`, blocking concurrent writes unnecessarily.
   - **Exact location:** `BookController.java`, `BookService.java`, `BookRepository.java`, `MemberController.java`, `LoanController.java`, `HoldController.java`, `AdminAccountController.java`, `BookSuggestionService.java`, `frontend/`, `public-website/`.
   - **How to update:**
     1. Introduce `Pageable` / `PageResponse<T>` across list endpoints and update `frontend/` and `public-website/` to request pages with server-side search, filter, and sort.
-    2. Push `category` filtering into JPQL/SQL in `BookRepository`.
+    2. ~~Push `category` filtering into JPQL/SQL in `BookRepository`.~~ *(Done)*
     3. Add PostgreSQL `pg_trgm` GIN indexes (or generated `tsvector` GIN index) for fast search.
     4. Introduce explicit `BookResponse` and `MemberResponse` DTOs so JPA entities never serialize directly as API contracts.
-    5. Replace table-wide `LOCK TABLE book_suggestions` with a scoped PostgreSQL advisory lock (`pg_advisory_xact_lock`).
+    5. ~~Replace table-wide `LOCK TABLE book_suggestions` with a scoped PostgreSQL advisory lock (`pg_advisory_xact_lock`).~~ *(Done)*
 
-- [ ] **Step 15 — Add Missing Partial Indexes & Distributed Scheduler Locking (Flyway `V14`)**
-  - **Why it matters:** Hot queries lack partial indexes, `NotificationRepository.insertIfAbsent` (line 35) bypasses `members_normalized_email`, and `LibraryScheduledJobs` has no distributed lock if >1 API instance ever runs concurrently.
-  - **Exact location:** New Flyway migration, `NotificationRepository.java` (line 35), `LibraryScheduledJobs.java`.
+- [x] **Step 15 — Add Missing Partial Indexes & Distributed Scheduler Locking (Flyway `V17`)**
+  - **Why it matters:** Hot queries lacked partial indexes, `NotificationRepository.insertIfAbsent` bypassed `members_normalized_email`, and `LibraryScheduledJobs` had no distributed lock if >1 API instance ran concurrently.
+  - **Exact location:** `V17__performance_indexes.sql`, `NotificationRepository.java`, `LibraryScheduledJobs.java`.
   - **How to update:**
-    1. Add partial/targeted indexes:
-       - `CREATE INDEX idx_loans_active_due ON loans (due_on) WHERE returned_on IS NULL;`
-       - `CREATE INDEX idx_holds_ready_expiry ON holds (expires_on, book_id) WHERE status = 'READY_FOR_PICKUP';`
-       - `CREATE INDEX idx_notifications_member_unread ON notifications (recipient_member_id) WHERE read_at IS NULL;`
-       - `CREATE INDEX idx_registration_limits_until ON registration_limits (until_at);`
-       - `CREATE INDEX idx_registration_tokens_expires ON registration_tokens (expires_at);`
-       - `CREATE INDEX idx_membership_claims_expires ON membership_claims (expires_at);`
-       - `CREATE INDEX idx_book_suggestions_title_author ON book_suggestions (lower(title), lower(author));`
-    2. Update `NotificationRepository.insertIfAbsent` line 35 to `lower(trim(email)) = lower(trim(:email))` so PostgreSQL uses the `members_normalized_email` index.
-    3. Guard `LibraryScheduledJobs` methods with ShedLock (`shedlock-spring` + JDBC provider) or `pg_try_advisory_xact_lock(...)`.
+    1. Added `V17__performance_indexes.sql` creating partial/targeted indexes: `idx_loans_active_due`, `idx_loans_member_active`, `idx_holds_ready_expiry`, `idx_notifications_member_unread`, `idx_registration_limits_until`, `idx_registration_tokens_expires`, `idx_membership_claims_expires`, `idx_book_suggestions_title_author`, and `idx_books_lower_category`.
+    2. Updated `NotificationRepository.insertIfAbsent` to `lower(trim(email)) = lower(trim(:email))` so PostgreSQL uses `members_normalized_email`.
+    3. Guarded `LibraryScheduledJobs` methods with PostgreSQL `pg_try_advisory_xact_lock(hashtextextended(?, 2))`.
 
 ---
 

@@ -36,6 +36,28 @@ public interface BookRepository
     );
 
     @Query("""
+        SELECT b FROM Book b
+        WHERE LOWER(TRIM(COALESCE(b.category, ''))) = LOWER(:category)
+        """)
+    List<Book> findByNormalizedCategory(@Param("category") String category);
+
+    @Query("""
+        SELECT b FROM Book b
+        WHERE (LOWER(b.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+           OR LOWER(b.author) LIKE LOWER(CONCAT('%', :keyword, '%'))
+           OR LOWER(COALESCE(b.publisher, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+           OR LOWER(COALESCE(b.category, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+           OR LOWER(COALESCE(b.shelfLocation, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+           OR LOWER(COALESCE(b.isbn, '')) LIKE LOWER(CONCAT('%', :normalizedKeyword, '%')))
+          AND LOWER(TRIM(COALESCE(b.category, ''))) = LOWER(:category)
+        """)
+    List<Book> searchBooksInCategory(
+        @Param("keyword") String keyword,
+        @Param("normalizedKeyword") String normalizedKeyword,
+        @Param("category") String category
+    );
+
+    @Query("""
         SELECT DISTINCT b.category
         FROM Book b
         WHERE b.category IS NOT NULL AND TRIM(b.category) <> ''

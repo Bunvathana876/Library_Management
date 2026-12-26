@@ -35,9 +35,9 @@ public class BookSuggestionService {
         this.fromAddress = fromAddress;
     }
 
-    // Serialize submissions with acquisitions so a suggestion cannot slip past a concurrent book addition.
+    // Serialize submissions, dismissals, and acquisitions without blocking concurrent reads.
     void lockQueue() {
-        jdbc.execute("LOCK TABLE book_suggestions IN SHARE ROW EXCLUSIVE MODE");
+        jdbc.execute("SELECT pg_advisory_xact_lock(hashtextextended('book_suggestions_queue', 0))");
     }
 
     @Transactional

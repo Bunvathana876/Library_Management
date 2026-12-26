@@ -30,12 +30,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -110,8 +112,9 @@ class MemberServiceTest {
         when(memberRepository.findByEmailIgnoreCase("new@example.com")).thenReturn(Optional.empty());
         when(appUserRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
         when(memberRepository.save(member)).thenReturn(member);
-        when(loanRepository.findAllByReturnedOnIsNullOrderByDueOnAsc()).thenReturn(List.of());
-        when(loanService.calculateUnpaidFines(eq(1L), any(LocalDate.class))).thenReturn(BigDecimal.ZERO);
+        when(loanRepository.findAllByMemberIdInAndReturnedOnIsNull(List.of(1L))).thenReturn(List.of());
+        when(loanService.calculateUnpaidFinesByMemberIds(eq(List.of(1L)), any(LocalDate.class), anyList()))
+            .thenReturn(Map.of(1L, BigDecimal.ZERO));
 
         Member updated = fullService.updateMember(
             1L, new UpdateMemberRequest("  New Name  ", "  NEW@EXAMPLE.COM ", " +855-12 ", "  ")
@@ -173,8 +176,9 @@ class MemberServiceTest {
         ReflectionTestUtils.setField(member, "id", 4L);
         when(memberRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(member));
         when(memberRepository.save(member)).thenReturn(member);
-        when(loanRepository.findAllByReturnedOnIsNullOrderByDueOnAsc()).thenReturn(List.of());
-        when(loanService.calculateUnpaidFines(eq(4L), any(LocalDate.class))).thenReturn(BigDecimal.ZERO);
+        when(loanRepository.findAllByMemberIdInAndReturnedOnIsNull(List.of(4L))).thenReturn(List.of());
+        when(loanService.calculateUnpaidFinesByMemberIds(eq(List.of(4L)), any(LocalDate.class), anyList()))
+            .thenReturn(Map.of(4L, BigDecimal.ZERO));
 
         // Cannot deactivate with active loans
         when(loanRepository.countByMemberIdAndReturnedOnIsNull(4L)).thenReturn(1L);
@@ -269,8 +273,8 @@ class MemberServiceTest {
         ReflectionTestUtils.setField(pastHold, "id", 302L);
 
         when(memberRepository.findById(7L)).thenReturn(Optional.of(member));
-        when(loanRepository.findAllByReturnedOnIsNullOrderByDueOnAsc()).thenReturn(List.of(activeOverdue));
-        when(loanService.calculateUnpaidFines(eq(7L), any(LocalDate.class))).thenReturn(new BigDecimal("12.00"));
+        when(loanService.calculateUnpaidFinesByMemberIds(eq(List.of(7L)), any(LocalDate.class), anyList()))
+            .thenReturn(Map.of(7L, new BigDecimal("12.00")));
         when(loanRepository.findAllByMemberIdAndReturnedOnIsNullOrderByDueOnAsc(7L)).thenReturn(List.of(activeOverdue));
         when(loanRepository.findAllByMemberIdAndReturnedOnIsNotNullOrderByReturnedOnDescIdDesc(7L))
             .thenReturn(List.of(returnedPaid));
@@ -282,9 +286,9 @@ class MemberServiceTest {
                 Collection<HoldStatus> statuses = inv.getArgument(1);
                 return statuses.contains(HoldStatus.WAITING) ? List.of(waitingHold) : List.of(pastHold);
             });
-        when(holdRepository.findBookIdsByStatusIn(anyCollection())).thenReturn(Set.of(102L));
-        when(holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(102L, HoldStatus.WAITING))
-            .thenReturn(List.of(waitingHold));
+        when(holdRepository.findBookIdsByBookIdInAndStatusIn(anyCollection(), anyCollection())).thenReturn(Set.of(102L));
+        when(holdRepository.findHoldIdsByBookIdsAndStatusOrdered(List.of(102L), HoldStatus.WAITING))
+            .thenReturn(List.<Object[]>of(new Object[]{102L, 301L}));
 
         MemberDetailResponse detail = fullService.getMemberDetail(7L);
 

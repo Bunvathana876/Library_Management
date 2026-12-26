@@ -32,7 +32,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query(value = """
         INSERT INTO notifications (recipient_email, recipient_member_id, type, title, message, reference_key)
-        VALUES (:email, (SELECT id FROM members WHERE lower(email) = lower(:email)), :type, :title, :message, :referenceKey)
+        VALUES (:email, (SELECT id FROM members WHERE lower(trim(email)) = lower(trim(:email))), :type, :title, :message, :referenceKey)
         ON CONFLICT
         DO NOTHING
         """, nativeQuery = true)

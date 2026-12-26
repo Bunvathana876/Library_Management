@@ -3,6 +3,7 @@ package com.library.management.repository;
 import com.library.management.model.Hold;
 import com.library.management.model.HoldStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -28,8 +29,10 @@ public interface HoldRepository extends JpaRepository<Hold, Long> {
 
     boolean existsByBookIdAndMemberIdAndStatusIn(Long bookId, Long memberId, Collection<HoldStatus> statuses);
 
+    @EntityGraph(attributePaths = {"book", "copy", "member"})
     List<Hold> findAllByStatusInOrderByPlacedAtAscIdAsc(Collection<HoldStatus> statuses);
 
+    @EntityGraph(attributePaths = {"book", "copy", "member"})
     List<Hold> findAllByMemberIdAndStatusInOrderByPlacedAtDescIdDesc(Long memberId, Collection<HoldStatus> statuses);
 
     List<Hold> findAllByStatusAndExpiresOnBefore(HoldStatus status, LocalDate date);
@@ -42,6 +45,7 @@ public interface HoldRepository extends JpaRepository<Hold, Long> {
 
     boolean existsByMemberIdAndStatusIn(Long memberId, Collection<HoldStatus> statuses);
 
+    @EntityGraph(attributePaths = {"book", "copy", "member"})
     List<Hold> findAllByMemberIdOrderByPlacedAtDescIdDesc(Long memberId);
 
     void deleteAllByMemberId(Long memberId);
@@ -74,6 +78,29 @@ public interface HoldRepository extends JpaRepository<Hold, Long> {
     @Query("SELECT DISTINCT h.book.id FROM Hold h WHERE h.status IN :statuses")
     Set<Long> findBookIdsByStatusIn(@Param("statuses") Collection<HoldStatus> statuses);
 
+    @Query("SELECT DISTINCT h.book.id FROM Hold h WHERE h.book.id IN :bookIds AND h.status IN :statuses")
+    Set<Long> findBookIdsByBookIdInAndStatusIn(
+        @Param("bookIds") Collection<Long> bookIds,
+        @Param("statuses") Collection<HoldStatus> statuses
+    );
+
     @Query("SELECT DISTINCT h.book.id FROM Hold h WHERE h.status = :status")
     Set<Long> findBookIdsByStatus(@Param("status") HoldStatus status);
+
+    @Query("SELECT DISTINCT h.book.id FROM Hold h WHERE h.book.id IN :bookIds AND h.status = :status")
+    Set<Long> findBookIdsByBookIdInAndStatus(
+        @Param("bookIds") Collection<Long> bookIds,
+        @Param("status") HoldStatus status
+    );
+
+    @Query("""
+        SELECT h.book.id, h.id
+        FROM Hold h
+        WHERE h.book.id IN :bookIds AND h.status = :status
+        ORDER BY h.book.id ASC, h.placedAt ASC, h.id ASC
+        """)
+    List<Object[]> findHoldIdsByBookIdsAndStatusOrdered(
+        @Param("bookIds") Collection<Long> bookIds,
+        @Param("status") HoldStatus status
+    );
 }
