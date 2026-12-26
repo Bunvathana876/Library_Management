@@ -232,25 +232,25 @@ Do not weaken or remove these existing safeguards while implementing updates:
 
 ### Phase 3 — Frontend Architecture, Code Quality & Public SEO
 
-- [ ] **Step 16 — Add ESLint to `frontend/`, Enforce in CI & Clean Dead Code**
-  - **Why it matters:** `public-website/` enforces ESLint cleanly, whereas `frontend/package.json` has **no `lint` script at all**. Because `.github/workflows/ci.yml` (line 57) uses `npm run lint --if-present`, CI silently skips linting the management app. Additionally, `frontend/src/api/healthApi.ts` is unused dead code kept alive only by mocks in two test files (`catalogState.test.tsx`, `memberCheckoutFlow.test.tsx`).
-  - **Exact location:** `frontend/package.json`, `.github/workflows/ci.yml` (line 57), `frontend/src/api/healthApi.ts`, `frontend/src/__tests__/catalogState.test.tsx`, `frontend/src/__tests__/memberCheckoutFlow.test.tsx`.
+- [x] **Step 16 — Add ESLint to `frontend/`, Enforce in CI & Clean Dead Code**
+  - **Why it matters:** `public-website/` enforced ESLint cleanly, whereas `frontend/package.json` had no `lint` script and `.github/workflows/ci.yml` used `npm run lint --if-present`. Unused `frontend/src/api/healthApi.ts` was also removed.
+  - **Exact location:** `frontend/eslint.config.js`, `frontend/package.json`, `.github/workflows/ci.yml` (line 57).
   - **How to update:**
-    1. Install `eslint`, `typescript-eslint`, `eslint-plugin-react-hooks`, and `eslint-plugin-jsx-a11y` in `frontend/` (matching `public-website/`).
-    2. Add `"lint": "eslint src"` to `frontend/package.json` and resolve surfaced hook/a11y warnings.
-    3. Remove `--if-present` in `.github/workflows/ci.yml` line 57 so CI enforces linting on both apps.
-    4. Remove unused `frontend/src/api/healthApi.ts` and its stale test mocks.
+    1. Installed `eslint`, `typescript-eslint`, `eslint-plugin-react-hooks`, and `eslint-plugin-jsx-a11y` in `frontend/` with `frontend/eslint.config.js`.
+    2. Added `"lint": "eslint src"` to `frontend/package.json` and resolved all surfaced TypeScript/hook lint issues (0 errors, 0 warnings).
+    3. Removed `--if-present` in `.github/workflows/ci.yml` so CI enforces linting on both apps.
+    4. Confirmed unused `frontend/src/api/healthApi.ts` and stale mocks are absent.
 
-- [ ] **Step 17 — Add Error Boundaries, Route Code-Splitting & Self-Hosted Fonts**
+- [x] **Step 17 — Add Error Boundaries, Route Code-Splitting & Self-Hosted Fonts**
   - **Why it matters:**
-    - Neither `frontend` nor `public-website` has a React `ErrorBoundary`—any unexpected render error leaves a blank white screen.
-    - `frontend` eagerly bundles all 6 pages (`472.87 kB` main JS) even for anonymous visitors.
-    - `frontend/index.html` (lines 19–24) loads `Inter` and `Newsreader` from external `fonts.googleapis.com` / `fonts.gstatic.com`, whereas `public-website` already self-hosts fonts via `@fontsource`.
-  - **Exact location:** `frontend/src/App.tsx`, `frontend/index.html` (lines 19–24), `public-website/src/main.tsx`.
+    - Neither `frontend` nor `public-website` had a React `ErrorBoundary`.
+    - `frontend` eagerly bundled all 6 pages even for anonymous visitors.
+    - `frontend/index.html` loaded `Plus Jakarta Sans` and `Inter` from external Google Fonts hosts instead of self-hosting.
+  - **Exact location:** `frontend/src/components/ui/ErrorBoundary.tsx`, `public-website/src/ErrorBoundary.tsx`, `frontend/src/App.tsx`, `frontend/src/main.tsx`, `frontend/index.html`, `frontend/nginx.conf`, `deploy/production.nginx.conf.template`.
   - **How to update:**
-    1. Wrap both apps in a clean `ErrorBoundary` with a `"Something went wrong — Reload page"` recovery state.
-    2. Convert `AdminUsersPage`, `LoansPage`, `MembersPage`, and `MyBookshelfPage` in `frontend/src/App.tsx` to `React.lazy(...)` + `<Suspense>`.
-    3. Replace the external Google Fonts `<link>` tags in `frontend/index.html` with `@fontsource-variable/inter` and `@fontsource/newsreader` (enabling strict CSP `font-src 'self'`).
+    1. Wrapped both `frontend` and `public-website` in `ErrorBoundary` components with `"Something went wrong — Reload page"` recovery UI and unit tests.
+    2. Converted `AdminUsersPage`, `LoansPage`, `MembersPage`, and `MyBookshelfPage` in `frontend/src/App.tsx` to `React.lazy(...)` + `<Suspense>` chunks.
+    3. Replaced external Google Fonts `<link>` tags in `frontend/index.html` with self-hosted `@fontsource-variable/plus-jakarta-sans` and `@fontsource-variable/inter` and tightened `frontend/nginx.conf` and `deploy/production.nginx.conf.template` CSP to `font-src 'self'` (verified by `public-website/tests/securityHeaders.test.ts`).
 
 - [ ] **Step 18 — Refactor Monolithic Frontend Components & Targeted Data Refresh**
   - **Why it matters:**

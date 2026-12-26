@@ -1,10 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/inter';
 import '@/styles/tokens.css';
 import '@/styles/base.css';
 import '@/styles/components.css';
 import '@/styles/layout.css';
 import App from '@/App';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 import { ResetPassword } from '@/components/forms/ResetPassword';
 import { VerifyRegistration } from '@/components/forms/VerifyRegistration';
@@ -44,13 +47,15 @@ loadPolyfills().finally(() => {
   function render(action: AuthHashAction | null) {
     root.render(
       <StrictMode>
-        {action === null ? (
-          <App />
-        ) : action.kind === 'verify' ? (
-          <VerifyRegistration key={action.token} token={action.token} />
-        ) : (
-          <ResetPassword key={action.token} token={action.token} />
-        )}
+        <ErrorBoundary>
+          {action === null ? (
+            <App />
+          ) : action.kind === 'verify' ? (
+            <VerifyRegistration key={action.token} token={action.token} />
+          ) : (
+            <ResetPassword key={action.token} token={action.token} />
+          )}
+        </ErrorBoundary>
       </StrictMode>,
     );
   }

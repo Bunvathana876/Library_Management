@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { useToast, type ToastItem } from '@/context/ToastContext';
 
@@ -14,16 +14,19 @@ function ToastCard({
   const pausedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
 
-  const scheduleDismiss = (delayMs: number) => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-    }
-    timerRef.current = window.setTimeout(() => {
-      if (!pausedRef.current) {
-        onDismiss(item.id);
+  const scheduleDismiss = useCallback(
+    (delayMs: number) => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
       }
-    }, delayMs);
-  };
+      timerRef.current = window.setTimeout(() => {
+        if (!pausedRef.current) {
+          onDismiss(item.id);
+        }
+      }, delayMs);
+    },
+    [item.id, onDismiss],
+  );
 
   useEffect(() => {
     scheduleDismiss(item.variant === 'error' ? 5000 : 3400);
@@ -32,7 +35,7 @@ function ToastCard({
         window.clearTimeout(timerRef.current);
       }
     };
-  }, [item.id, item.variant, onDismiss]);
+  }, [item.variant, scheduleDismiss]);
 
   const Icon =
     item.variant === 'success' ? CheckCircle2 : item.variant === 'error' ? AlertCircle : Info;

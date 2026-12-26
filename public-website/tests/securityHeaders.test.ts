@@ -19,6 +19,8 @@ describe("production security headers, CSP, theme-init, and Nginx hardening", ()
   it("loads /theme-init.js externally in frontend/index.html with zero inline script bodies", () => {
     const html = readRepoFile("frontend/index.html");
     expect(html).toContain('<script src="/theme-init.js"></script>');
+    expect(html).not.toContain("fonts.googleapis.com");
+    expect(html).not.toContain("fonts.gstatic.com");
 
     const scriptTags = Array.from(html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi));
     expect(scriptTags.length).toBeGreaterThan(0);
@@ -39,6 +41,9 @@ describe("production security headers, CSP, theme-init, and Nginx hardening", ()
     expect(cspMatch).not.toBeNull();
     const csp = cspMatch![1];
     expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("font-src 'self'");
+    expect(csp).not.toContain("fonts.googleapis.com");
+    expect(csp).not.toContain("fonts.gstatic.com");
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
   });
 
@@ -62,6 +67,9 @@ describe("production security headers, CSP, theme-init, and Nginx hardening", ()
     const memberCsp = memberBlock.match(/Content-Security-Policy\s+"([^"]+)"/);
     expect(memberCsp).not.toBeNull();
     expect(memberCsp![1]).toContain("script-src 'self'");
+    expect(memberCsp![1]).toContain("font-src 'self'");
+    expect(memberCsp![1]).not.toContain("fonts.googleapis.com");
+    expect(memberCsp![1]).not.toContain("fonts.gstatic.com");
     expect(memberCsp![1]).not.toMatch(/script-src[^;]*'unsafe-inline'/);
 
     const publicBlock = serverBlocksForHost(template, "${PUBLIC_HOST}");

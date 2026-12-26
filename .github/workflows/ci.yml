@@ -54,7 +54,7 @@ jobs:
           VITE_MEMBER_APP_URL: https://members.example.test/
         run: |
           npm ci
-          npm run lint --if-present
+          npm run lint
           npm run typecheck
           npm test
           npm run build

@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import { ArrowUpRight, BookOpen, Menu, X } from "lucide-react";
 import { Home } from "./Home";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { loginUrl, catalogUrl } from "./MemberLinks";
 import "./style.css";
 const Information = lazy(() => import("./Information"));
@@ -154,7 +155,9 @@ function Site() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <BrowserRouter>
-    <Site />
-  </BrowserRouter>,
+  <ErrorBoundary>
+    <BrowserRouter>
+      <Site />
+    </BrowserRouter>
+  </ErrorBoundary>,
 );
