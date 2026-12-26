@@ -4,6 +4,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { useToast } from '@/context/ToastContext';
 import type { BookSuggestion, ReaderSuggestion } from '@/types/api';
 import { formatApiErrorMessage } from '@/utils/errors';
+import { useConfirmation } from '@/hooks/useConfirmation';
 
 export function SuggestBookForm({ initialTitle, onClose }: { initialTitle: string; onClose: () => void }) {
   const [title, setTitle] = useState(initialTitle);
@@ -53,9 +54,11 @@ export function SuggestBookForm({ initialTitle, onClose }: { initialTitle: strin
 }
 
 export function SuggestionInbox({ onAdd, onClose }: { onAdd: (item: BookSuggestion) => void; onClose: () => void }) {
+  const { confirm, confirmationDialog } = useConfirmation();
   const [items, setItems] = useState<BookSuggestion[] | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [busyId, setBusyId] = useState<number | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     setError('');
@@ -67,7 +70,23 @@ export function SuggestionInbox({ onAdd, onClose }: { onAdd: (item: BookSuggesti
     return () => controller.abort();
   }, [attempt]);
 
-  return (
+  async function dismiss(item: BookSuggestion) {
+    if (!await confirm({ title: 'Dismiss suggestion?',
+      message: `${item.title} by ${item.author} will leave the review queue.`,
+      confirmLabel: 'Dismiss suggestion', variant: 'danger' })) return;
+    setBusyId(item.id);
+    setError('');
+    try {
+      await booksApi.dismissSuggestion(item.id);
+      setItems(current => current?.filter(suggestion => suggestion.id !== item.id) ?? null);
+    } catch (err) {
+      setError(formatApiErrorMessage(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (<>
     <ModalDialog open title="Reader suggestions" onClose={onClose}>
       <div className="modal-body form-stack">
         {error ? <div className="alert alert-danger alert-row" role="alert">{error}
@@ -78,11 +97,13 @@ export function SuggestionInbox({ onAdd, onClose }: { onAdd: (item: BookSuggesti
             <article key={item.id} className="bookshelf-loan-card">
               <div className="queue-row-main"><h3 className="highlight-title">{item.title}</h3><p className="queue-row-sub">{item.author}</p></div>
               <button className="btn btn-secondary btn-sm" aria-label={`Add ${item.title} to catalog`} onClick={() => onAdd(item)}>Add to catalog</button>
+              <button className="btn btn-secondary btn-sm" disabled={busyId !== null} onClick={() => dismiss(item)}>Dismiss</button>
             </article>
           ))}
       </div>
     </ModalDialog>
-  );
+    {confirmationDialog}
+  </>);
 }
 
 export function MyBookSuggestions() {

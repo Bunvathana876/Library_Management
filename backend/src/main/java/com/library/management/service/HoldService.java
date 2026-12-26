@@ -30,6 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -57,6 +58,7 @@ public class HoldService {
     private final BookCopyRepository bookCopyRepository;
     private final NotificationService notificationService;
     private final CirculationPolicyProperties policy;
+    private final Clock clock;
 
     public HoldService(
             HoldRepository holdRepository,
@@ -79,7 +81,6 @@ public class HoldService {
         );
     }
 
-    @Autowired
     public HoldService(
             HoldRepository holdRepository,
             BookRepository bookRepository,
@@ -91,6 +92,16 @@ public class HoldService {
             NotificationService notificationService,
             CirculationPolicyProperties policy
     ) {
+        this(holdRepository, bookRepository, memberRepository, loanRepository, memberService,
+                loanService, bookCopyRepository, notificationService, policy, Clock.systemDefaultZone());
+    }
+
+    @Autowired
+    public HoldService(HoldRepository holdRepository, BookRepository bookRepository,
+            MemberRepository memberRepository, LoanRepository loanRepository,
+            MemberService memberService, LoanService loanService,
+            BookCopyRepository bookCopyRepository, NotificationService notificationService,
+            CirculationPolicyProperties policy, Clock clock) {
         this.holdRepository = holdRepository;
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
@@ -100,6 +111,7 @@ public class HoldService {
         this.bookCopyRepository = bookCopyRepository;
         this.notificationService = notificationService;
         this.policy = policy != null ? policy : CirculationPolicyProperties.defaults();
+        this.clock = clock != null ? clock : Clock.systemDefaultZone();
     }
 
     @Transactional
@@ -109,20 +121,21 @@ public class HoldService {
             String actorEmail,
             boolean isStaff
     ) {
-        Member member;
+        Long memberId;
         if (isStaff && requestedMemberId != null) {
-            member = memberRepository
-                .findById(requestedMemberId)
-                .orElseThrow(() -> new ResourceNotFoundException("Member", requestedMemberId));
+            memberId = requestedMemberId;
         } else {
-            member = memberService.ensureMemberForEmail(actorEmail, null);
+            memberId = memberService.ensureMemberForEmail(actorEmail, null).getId();
         }
 
         Book book = bookRepository
             .findByIdForUpdate(bookId)
             .orElseThrow(() -> new BookNotFoundException(bookId));
 
-        expireReadyHoldsForBook(book, LocalDate.now(), Instant.now());
+        Member member = memberRepository.findByIdForUpdate(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException("Member", memberId));
+
+        expireReadyHoldsForBook(book, LocalDate.now(clock), Instant.now(clock));
 
         if (!member.isActive()) {
             throw new BusinessRuleException("Deactivated member accounts cannot place holds");
@@ -163,7 +176,7 @@ public class HoldService {
             throw new BusinessRuleException("You already have an active hold for this book");
         }
 
-        Hold saved = holdRepository.save(new Hold(book, member, Instant.now()));
+        Hold saved = holdRepository.save(new Hold(book, member, Instant.now(clock)));
         int queuePosition = computeQueuePosition(book.getId(), saved.getId());
         return HoldResponse.from(saved, queuePosition);
     }
@@ -192,11 +205,11 @@ public class HoldService {
 
         boolean wasReady = hold.getStatus() == HoldStatus.READY_FOR_PICKUP;
         BookCopy releasedCopy = hold.getCopy();
-        hold.markCancelled(Instant.now());
+        hold.markCancelled(Instant.now(clock));
         Hold saved = holdRepository.save(hold);
 
         if (wasReady) {
-            promoteNextWaitingOrReleaseCopy(book, releasedCopy, LocalDate.now(), Instant.now());
+            promoteNextWaitingOrReleaseCopy(book, releasedCopy, LocalDate.now(clock), Instant.now(clock));
         }
 
         return HoldResponse.from(saved, 0);
@@ -256,7 +269,7 @@ public class HoldService {
                 .orElseThrow(() -> new ResourceNotFoundException("No member profile found for " + userEmail));
 
         expireStaleReadyHoldsInternal();
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         List<Loan> activeLoanEntities = loanRepository.findAllByMemberIdAndReturnedOnIsNullOrderByDueOnAsc(member.getId());
         List<Loan> returnedEntities = loanRepository.findAllByMemberIdAndReturnedOnIsNotNullOrderByReturnedOnDescIdDesc(member.getId());
         List<Loan> fineEntities = loanRepository.findAllByMemberIdAndFineStatusNotOrderByIdDesc(member.getId(), FineStatus.NONE);
@@ -339,11 +352,11 @@ public class HoldService {
     }
 
     private int expireStaleReadyHoldsInternal() {
-        LocalDate today = LocalDate.now();
-        Instant now = Instant.now();
+        LocalDate today = LocalDate.now(clock);
+        Instant now = Instant.now(clock);
         // Scalar IDs avoid putting stale Hold entities into the persistence context before waiting.
         // Multiple books are always locked in ascending order; ordinary operations touch one book.
-        List<Long> bookIds = holdRepository.findExpiredBookIds(HoldStatus.READY_FOR_PICKUP, today);
+        List<Long> bookIds = holdRepository.findReadyBookIdsNeedingCleanup(HoldStatus.READY_FOR_PICKUP, today);
         int count = 0;
         for (Long bookId : bookIds) {
             Book book = bookRepository.findByIdForUpdate(bookId).orElse(null);
@@ -357,11 +370,14 @@ public class HoldService {
         int count = 0;
         for (Hold hold : holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(
                 book.getId(), HoldStatus.READY_FOR_PICKUP)) {
-            if (hold.getExpiresOn() == null || !hold.getExpiresOn().isBefore(today)) continue;
+            Member member = memberRepository.findByIdForUpdate(hold.getMember().getId()).orElse(null);
+            boolean inactive = member == null || !member.isActive();
+            if (!inactive && (hold.getExpiresOn() == null || !hold.getExpiresOn().isBefore(today))) continue;
             BookCopy releasedCopy = hold.getCopy();
-            hold.markExpired();
+            if (inactive) hold.markCancelled(now);
+            else hold.markExpired();
             holdRepository.save(hold);
-            if (notificationService != null) notificationService.notifyHoldExpired(hold);
+            if (!inactive && notificationService != null) notificationService.notifyHoldExpired(hold);
             count++;
             promoteNextWaitingOrReleaseCopy(book, releasedCopy, today, now);
         }
@@ -373,14 +389,11 @@ public class HoldService {
             .orElseThrow(() -> new ResourceNotFoundException("Hold", holdId));
         Book book = bookRepository.findByIdForUpdate(bookId)
             .orElseThrow(() -> new BookNotFoundException(bookId));
-        expireReadyHoldsForBook(book, LocalDate.now(), Instant.now());
+        expireReadyHoldsForBook(book, LocalDate.now(clock), Instant.now(clock));
     }
 
     private void promoteNextWaitingOrReleaseCopy(Book book, BookCopy releasedCopy, LocalDate today, Instant now) {
-        Optional<Hold> nextWaiting = holdRepository.findFirstByBookIdAndStatusOrderByPlacedAtAscIdAsc(
-            book.getId(),
-            HoldStatus.WAITING
-        );
+        Optional<Hold> nextWaiting = nextActiveWaiting(book);
         if (nextWaiting.isPresent()) {
             Hold promoted = nextWaiting.get();
             promoted.markReadyForPickup(now, today.plusDays(Hold.PICKUP_WINDOW_DAYS));
@@ -411,6 +424,21 @@ public class HoldService {
                 bookRepository.save(book);
             }
         }
+    }
+
+    public void allocateAvailableCopy(Book book, BookCopy copy) {
+        promoteNextWaitingOrReleaseCopy(book, copy, LocalDate.now(clock), Instant.now(clock));
+    }
+
+    private Optional<Hold> nextActiveWaiting(Book book) {
+        for (Hold candidate : holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(
+                book.getId(), HoldStatus.WAITING)) {
+            Member member = memberRepository.findByIdForUpdate(candidate.getMember().getId()).orElse(null);
+            if (member != null && member.isActive()) return Optional.of(candidate);
+            candidate.markCancelled(Instant.now(clock));
+            holdRepository.save(candidate);
+        }
+        return Optional.empty();
     }
 
     private int computeQueuePosition(Long bookId, Long holdId) {

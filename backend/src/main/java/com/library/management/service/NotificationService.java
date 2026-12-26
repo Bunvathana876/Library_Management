@@ -11,6 +11,7 @@ import com.library.management.repository.NotificationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -22,6 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -35,6 +37,7 @@ public class NotificationService {
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
     private final boolean emailEnabled;
     private final String fromAddress;
+    private final EmailOutbox outbox;
 
     public NotificationService(
             NotificationRepository notificationRepository,
@@ -42,10 +45,20 @@ public class NotificationService {
             @Value("${app.notifications.email.enabled:false}") boolean emailEnabled,
             @Value("${app.notifications.email.from:no-reply@athenaeum.local}") String fromAddress
     ) {
+        this(notificationRepository, mailSenderProvider, emailEnabled, fromAddress, null);
+    }
+
+    @Autowired
+    public NotificationService(NotificationRepository notificationRepository,
+            ObjectProvider<JavaMailSender> mailSenderProvider,
+            @Value("${app.notifications.email.enabled:false}") boolean emailEnabled,
+            @Value("${app.notifications.email.from:no-reply@athenaeum.local}") String fromAddress,
+            EmailOutbox outbox) {
         this.notificationRepository = notificationRepository;
         this.mailSenderProvider = mailSenderProvider;
         this.emailEnabled = emailEnabled;
         this.fromAddress = fromAddress;
+        this.outbox = outbox;
     }
 
     @Transactional(readOnly = true)
@@ -163,7 +176,14 @@ public class NotificationService {
         int inserted = notificationRepository.insertIfAbsent(email, type.name(), safeTitle, safeMessage, referenceKey);
         if (inserted == 0) return false;
         if (sendEmail && emailEnabled) {
-            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            if (outbox != null) {
+                SimpleMailMessage emailMessage = new SimpleMailMessage();
+                emailMessage.setFrom(fromAddress);
+                emailMessage.setTo(email);
+                emailMessage.setSubject("[Athenaeum] " + safeTitle);
+                emailMessage.setText(safeMessage);
+                outbox.enqueue(emailMessage, Duration.ofDays(7));
+            } else if (TransactionSynchronizationManager.isSynchronizationActive()) {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
@@ -200,7 +220,7 @@ public class NotificationService {
             msg.setText(body);
             sender.send(msg);
         } catch (Exception ex) {
-            log.warn("Failed to send notification email to {}: {}", to, ex.getMessage());
+            log.warn("Failed to send notification email; in-app notification retained: {}", ex.getClass().getSimpleName());
         }
     }
 

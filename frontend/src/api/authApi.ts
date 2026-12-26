@@ -7,6 +7,17 @@ import type {
 } from '@/types/api';
 
 export const authApi = {
+  refresh(signal?: AbortSignal): Promise<LoginResponse> {
+    return apiRequest<LoginResponse>('/api/auth/refresh', {
+      method: 'POST', auth: false, signal, skipUnauthorizedHandler: true,
+    });
+  },
+
+  logout(): Promise<void> {
+    return apiRequest<void>('/api/auth/logout', {
+      method: 'POST', auth: false, skipUnauthorizedHandler: true,
+    });
+  },
   login(request: LoginRequest, signal?: AbortSignal): Promise<LoginResponse> {
     return apiRequest<LoginResponse>('/api/auth/login', {
       method: 'POST',

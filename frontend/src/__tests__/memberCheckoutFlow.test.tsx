@@ -44,6 +44,8 @@ beforeEach(() => {
   localStorage.clear(); window.location.hash = '#books';
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   vi.spyOn(authApi, 'getMe').mockResolvedValue({ ...reader, roles: ['MEMBER'] });
+  vi.spyOn(authApi, 'refresh').mockRejectedValue(new ApiError(401, 'No session'));
+  vi.spyOn(authApi, 'logout').mockResolvedValue(undefined);
   vi.spyOn(authApi, 'login').mockResolvedValue(token);
   vi.spyOn(authApi, 'register').mockResolvedValue(undefined);
   vi.spyOn(booksApi, 'getBook').mockResolvedValue(book);

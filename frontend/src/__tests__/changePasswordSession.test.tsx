@@ -5,6 +5,8 @@ import { ChangePasswordModal } from '@/components/forms/ChangePasswordModal';
 import { SignInModal } from '@/components/forms/SignInModal';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
+import { authApi } from '@/api/authApi';
+import { ApiError } from '@/utils/errors';
 
 const SESSION_KEY = 'library_auth_session';
 const reader = { email: 'reader@example.test', roles: ['MEMBER'] as const };
@@ -57,6 +59,8 @@ describe('ChangePasswordModal + AuthProvider session lifecycle', () => {
     localStorage.clear();
     fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(authApi, 'refresh').mockRejectedValue(new ApiError(401, 'No session'));
+    vi.spyOn(authApi, 'logout').mockResolvedValue(undefined);
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -72,7 +76,7 @@ describe('ChangePasswordModal + AuthProvider session lifecycle', () => {
     vi.restoreAllMocks();
   });
 
-  it('clears revoked storage, opens sign-in dialog, and allows signing in again with the new password', async () => {
+  it('clears the revoked in-memory session, opens sign-in, and accepts the new password', async () => {
     await act(async () => {
       root.render(
         <ToastProvider>
@@ -83,7 +87,7 @@ describe('ChangePasswordModal + AuthProvider session lifecycle', () => {
       );
     });
 
-    // 1. Initial sign-in stores session in localStorage
+    // Initial sign-in keeps the access token in memory.
     fetchMock
       .mockResolvedValueOnce(
         Response.json({ accessToken: 'token-v1', tokenType: 'Bearer', expiresInSeconds: 1800 }),
@@ -95,7 +99,7 @@ describe('ChangePasswordModal + AuthProvider session lifecycle', () => {
     });
 
     expect(authState.isAuthenticated).toBe(true);
-    expect(localStorage.getItem(SESSION_KEY)).toContain('token-v1');
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
 
     // 2. Open ChangePasswordModal and change password -> 204 clears session and opens SignInModal
     await act(async () => {
@@ -144,7 +148,7 @@ describe('ChangePasswordModal + AuthProvider session lifecycle', () => {
     });
 
     expect(authState.isAuthenticated).toBe(true);
-    expect(localStorage.getItem(SESSION_KEY)).toContain('token-v2');
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
     expect(container.querySelector('dialog[open]')).toBeNull();
   });
 });

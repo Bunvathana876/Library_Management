@@ -106,7 +106,7 @@ class MemberServiceTest {
         ReflectionTestUtils.setField(member, "id", 1L);
         member.linkAccount(memberAccount);
 
-        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(memberRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(member));
         when(memberRepository.findByEmailIgnoreCase("new@example.com")).thenReturn(Optional.empty());
         when(appUserRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
         when(memberRepository.save(member)).thenReturn(member);
@@ -148,7 +148,7 @@ class MemberServiceTest {
         Member staffMember = new Member("Staff", "staff@example.com");
         ReflectionTestUtils.setField(staffMember, "id", 3L);
         staffMember.linkAccount(staffAccount);
-        when(memberRepository.findById(3L)).thenReturn(Optional.of(staffMember));
+        when(memberRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(staffMember));
         when(memberRepository.findByEmailIgnoreCase("staff-new@example.com")).thenReturn(Optional.empty());
         assertThrows(
             BusinessRuleException.class,

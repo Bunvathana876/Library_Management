@@ -114,7 +114,7 @@ Do not weaken or remove these existing safeguards while implementing updates:
 
 ### Phase 1 — Core Security, Auth & Circulation Integrity (High Priority)
 
-- [ ] **Step 7 — Upgrade Session Handling & Fix `AuthProvider` Render Side Effect**
+- [x] **Step 7 — Upgrade Session Handling & Fix `AuthProvider` Render Side Effect**
   - **Why it matters:**
     - Access tokens expire hard after 30 minutes (`application.properties` line 23) with no refresh mechanism—desk staff get logged out abruptly mid-shift.
     - Storing the JWT in `localStorage` (`AuthContext.tsx` lines 45 & 66) exposes it to any potential XSS vulnerability.
@@ -124,7 +124,7 @@ Do not weaken or remove these existing safeguards while implementing updates:
     1. Move `configureHttpClient(...)` out of the render body into `useEffect` (backed by stable refs).
     2. Introduce rotating opaque refresh tokens in `HttpOnly; Secure; SameSite=Lax` cookies (`POST /api/auth/refresh`, `POST /api/auth/logout`), shorten access tokens to 10–15 minutes held in memory, and tie refresh token validity to `AppUser.enabled` and `token_version`.
 
-- [ ] **Step 8 — Complete Staff Workflows for Membership Claims & Book Suggestions**
+- [x] **Step 8 — Complete Staff Workflows for Membership Claims & Book Suggestions**
   - **Why it matters:**
     - Staff can *approve* a membership claim in `MembershipClaims.tsx`, but cannot *reject* mistaken or fraudulent claims—stale claims stay queued for 7 days.
     - Staff can click *"Add to catalog"* on a reader suggestion in `BookSuggestions.tsx`, but cannot *dismiss* duplicates, spam, or out-of-scope requests.
@@ -139,7 +139,7 @@ Do not weaken or remove these existing safeguards while implementing updates:
     4. Route `SUGGESTED_BOOK_ADDED` alerts through `NotificationService` so email alerts and Unicode truncation apply consistently.
     5. Display live pending count badges in `MembersPage` and `BooksPage`.
 
-- [ ] **Step 9 — Fix Circulation, Lock & Deletion Edge Cases**
+- [x] **Step 9 — Fix Circulation, Lock & Deletion Edge Cases**
   - **Why it matters:** Six domain edge cases exist across circulation and account/member services:
     1. **Deactivated member hold promotion:** `LoanService.returnBook` (lines 279–299), `LoanService.expireStaleReadyHoldsForBook` (lines 568–581), and `HoldService.promoteNextWaitingOrReleaseCopy` (lines 379–401) promote the first `WAITING` hold even if `member.isActive() == false`—locking a copy `ON_HOLD` for 3 days for a deactivated member.
     2. **Added/repaired copies ignore holds & damaged/lost copies leave orphaned queues:** `BookService.addCopy` (lines 220–253) and `BookService.updateCopy` (lines 256–290) do not check `WAITING` holds when a copy becomes `AVAILABLE` (letting walk-ins borrow ahead of the queue), nor handle active `WAITING` holds if the last circulating copy is marked `DAMAGED`/`LOST`.
@@ -156,7 +156,7 @@ Do not weaken or remove these existing safeguards while implementing updates:
     5. Synchronize or clearly surface linked `AppUser.enabled` and `Member.active` states in both `MembersPage` and `AdminUsersPage`.
     6. Inject the Spring `Clock` bean consistently across `HoldService`, `MemberService`, `LibraryScheduledJobs`, and `NotificationService`.
 
-- [ ] **Step 10 — Complete Global Exception Handling, `Retry-After` Headers & Privacy Cleanup**
+- [x] **Step 10 — Complete Global Exception Handling, `Retry-After` Headers & Privacy Cleanup**
   - **Why it matters:**
     - `GlobalExceptionHandler.java` lacks handlers for JPA `ObjectOptimisticLockingFailureException` (currently `500` on concurrent `AppUser` edits), `MethodArgumentTypeMismatchException` (invalid path ID format -> `500` instead of `400`), and a generic fallback `Exception` handler.
     - Rate-limited `429` responses in `LoginLimits.java` and `RegistrationLimits.java` omit the `Retry-After` header.
@@ -171,7 +171,7 @@ Do not weaken or remove these existing safeguards while implementing updates:
     4. Redact email addresses in `NotificationService.java` warning logs (log notification type/domain only).
     5. Add password visibility toggle, byte-length/strength meter (`PasswordPolicy`), and confirm-password validation to `VerifyRegistration.tsx`.
 
-- [ ] **Step 11 — Decouple SMTP Delivery from Transactions & Request Threads (Durable Mail Outbox)**
+- [x] **Step 11 — Decouple SMTP Delivery from Transactions & Request Threads (Durable Mail Outbox)**
   - **Why it matters:**
     - `RegistrationService.request()` (line 80) invokes synchronous `mail.send(...)` *inside* `@Transactional` while holding a PostgreSQL advisory lock and a HikariCP connection. With 5s connect/read/write timeouts (`application.properties` lines 68–70), slow SMTP holds DB connections up to 15 seconds per request and risks pool exhaustion.
     - `NotificationService` sends emails synchronously inside `afterCommit()` on user HTTP threads and sequentially on a single scheduler thread (`LibraryScheduledJobs.runDueAndOverdueReminderJob`, line 53); transient SMTP failures drop emails permanently.

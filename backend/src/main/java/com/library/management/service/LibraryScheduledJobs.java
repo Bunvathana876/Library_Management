@@ -6,11 +6,13 @@ import com.library.management.model.Loan;
 import com.library.management.repository.LoanRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -24,19 +26,30 @@ public class LibraryScheduledJobs {
     private final LoanService loanService;
     private final CirculationPolicyProperties policy;
     private final NotificationService notificationService;
+    private final Clock clock;
 
+    public LibraryScheduledJobs(HoldService holdService, LoanRepository loanRepository,
+            LoanService loanService, CirculationPolicyProperties policy,
+            NotificationService notificationService) {
+        this(holdService, loanRepository, loanService, policy, notificationService,
+                Clock.systemDefaultZone());
+    }
+
+    @Autowired
     public LibraryScheduledJobs(
             HoldService holdService,
             LoanRepository loanRepository,
             LoanService loanService,
             CirculationPolicyProperties policy,
-            NotificationService notificationService
+            NotificationService notificationService,
+            Clock clock
     ) {
         this.holdService = holdService;
         this.loanRepository = loanRepository;
         this.loanService = loanService;
         this.policy = policy;
         this.notificationService = notificationService;
+        this.clock = clock;
     }
 
     @Scheduled(cron = "${app.scheduling.hold-expiry-cron:0 0 2 * * *}")
@@ -52,7 +65,7 @@ public class LibraryScheduledJobs {
     @Scheduled(cron = "${app.scheduling.due-reminders-cron:0 0 8 * * *}")
     @Transactional
     public ScheduledJobRunResponse runDueAndOverdueReminderJob() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         LocalDate horizon = today.plusDays(policy.getDueSoonDays());
 
         int dueSoonSent = 0;

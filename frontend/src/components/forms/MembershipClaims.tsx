@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { apiRequest } from '@/api/httpClient';
 import { formatApiErrorMessage } from '@/utils/errors';
+import { useConfirmation } from '@/hooks/useConfirmation';
 
 type Claim = {
   id: string;
@@ -10,6 +11,7 @@ type Claim = {
 };
 
 export function MembershipClaims() {
+  const { confirm, confirmationDialog } = useConfirmation();
   const [claims, setClaims] = useState<Claim[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -45,7 +47,23 @@ export function MembershipClaims() {
       setBusy(false);
     }
   }
-  return (
+  async function reject(claim: Claim) {
+    if (!await confirm({ title: 'Reject membership request?',
+      message: `${claim.applicantName} will need to request verification again.`,
+      confirmLabel: 'Reject request', variant: 'danger' })) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/membership-claims/${claim.id}/reject`, { method: 'POST' });
+      setClaims((current) => current.filter((item) => item.id !== claim.id));
+      setConfirmed('');
+      setMessage('Membership request rejected.');
+    } catch (err) {
+      setMessage(formatApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (<>
     <details
       onToggle={(event) => {
         if (event.currentTarget.open) void refresh();
@@ -81,8 +99,12 @@ export function MembershipClaims() {
           >
             Approve membership
           </button>
+          <button className="btn btn-secondary" disabled={busy} onClick={() => reject(claim)}>
+            Reject request
+          </button>
         </section>
       ))}
     </details>
-  );
+    {confirmationDialog}
+  </>);
 }

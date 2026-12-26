@@ -1,6 +1,7 @@
 package com.library.management.service;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.Duration;
 
 @Service
 public class RegistrationMail {
@@ -16,6 +18,7 @@ public class RegistrationMail {
     private final String applicationUrl;
     private final String from;
     private final boolean enabled;
+    private final EmailOutbox outbox;
 
     public RegistrationMail(
             ObjectProvider<JavaMailSender> sender,
@@ -23,7 +26,17 @@ public class RegistrationMail {
             @Value("${app.notifications.email.from}") String from,
             @Value("${app.notifications.email.enabled:false}") boolean enabled,
             Environment environment) {
+        this(sender, url, from, enabled, environment, null);
+    }
+
+    @Autowired
+    public RegistrationMail(ObjectProvider<JavaMailSender> sender,
+            @Value("${app.registration.member-url}") String url,
+            @Value("${app.notifications.email.from}") String from,
+            @Value("${app.notifications.email.enabled:false}") boolean enabled,
+            Environment environment, EmailOutbox outbox) {
         this.sender = sender;
+        this.outbox = outbox;
         var uri = java.net.URI.create(url);
         boolean local = "localhost".equals(uri.getHost()) || "127.0.0.1".equals(uri.getHost());
         boolean production = environment.matchesProfiles("production & !staging");
@@ -88,6 +101,10 @@ public class RegistrationMail {
                         + "#verify="
                         + token
                         + "\nIf you did not request membership, ignore this email.");
+        if (outbox != null) {
+            outbox.enqueue(message, Duration.ofMinutes(30));
+            return;
+        }
         try {
             mail.send(message);
         } catch (MailException ex) {
@@ -108,6 +125,10 @@ public class RegistrationMail {
                         + "#reset="
                         + token
                         + "\nIf you did not request a password reset, ignore this email.");
+        if (outbox != null) {
+            outbox.enqueue(message, Duration.ofMinutes(30));
+            return;
+        }
         try {
             mail.send(message);
         } catch (MailException ex) {

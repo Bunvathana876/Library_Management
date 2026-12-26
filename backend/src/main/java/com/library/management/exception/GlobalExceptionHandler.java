@@ -8,12 +8,19 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDatabaseConflict(
@@ -83,14 +90,38 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ProblemDetail handleResponseStatus(
+    public ResponseEntity<ProblemDetail> handleResponseStatus(
             ResponseStatusException exception
     ) {
         ProblemDetail problem = ProblemDetail.forStatus(exception.getStatusCode());
         if (exception.getReason() != null) {
             problem.setDetail(exception.getReason());
         }
-        return problem;
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(exception.getStatusCode())
+                .headers(exception.getHeaders());
+        if (exception instanceof RateLimitException limited) {
+            response.header("Retry-After", Long.toString(limited.getRetryAfterSeconds()));
+        }
+        return response.body(problem);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail handleConcurrentUpdate(OptimisticLockingFailureException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "This record changed. Reload and try again.");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleInvalidPath(MethodArgumentTypeMismatchException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request parameter");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpected(Exception exception) {
+        if (exception instanceof ErrorResponse response) {
+            return ProblemDetail.forStatus(response.getStatusCode());
+        }
+        log.error("Unhandled request failure: {}", exception.getClass().getSimpleName());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "The library service could not complete this request.");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

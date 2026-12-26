@@ -93,6 +93,7 @@ server {
     if ($browser_origin != "$scheme://$http_host") { return 403; }
     location /api/ {
         set $backend http://api:8080;
+        proxy_set_header Cookie $http_cookie;
         proxy_pass $backend;
     }
     location /actuator { return 404; }

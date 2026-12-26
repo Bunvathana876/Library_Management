@@ -184,6 +184,20 @@ VALUES(?,?,?,?,?,now()+interval '7 days')
         db.update("DELETE FROM membership_claims WHERE id=?", id);
     }
 
+    @Transactional
+    public void reject(UUID id, String staffEmail) {
+        var claim = db.queryForList("SELECT email FROM membership_claims WHERE id=? AND expires_at>clock_timestamp()", String.class, id);
+        if (claim.isEmpty()) throw invalid();
+        var staff = users.findByEmailForUpdate(staffEmail).orElseThrow();
+        if (!staff.isEnabled() || staff.getRole() == UserRole.MEMBER
+                || staffEmail.equalsIgnoreCase(claim.getFirst())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (db.update("DELETE FROM membership_claims WHERE id=? AND expires_at>clock_timestamp()", id) != 1) {
+            throw invalid();
+        }
+    }
+
     private void activate(
             Member member,
             String email,

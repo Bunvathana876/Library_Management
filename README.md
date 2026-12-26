@@ -11,7 +11,7 @@
 
 A full-stack **Athenaeum Library Management System** combining a **Spring Boot 4.2 / Java 21** REST API, a **React 19 + TypeScript** member and staff application (`frontend/`), and the **Athenaeum** public visitor website (`public-website/`).
 
-The platform supports multi-copy book catalogs, email-verified member registration, self-service password reset, physical circulation workflows (loans, renewals, FIFO holds, fines, barcode/QR scanning), personal reading lists and book suggestions, automated Flyway database migrations (`V1–V14`), hardened HTTPS Nginx production routing, and role-based JWT security.
+The platform supports multi-copy book catalogs, email-verified member registration, self-service password reset, physical circulation workflows (loans, renewals, FIFO holds, fines, barcode/QR scanning), personal reading lists and book suggestions, encrypted queued SMTP delivery, rotating HttpOnly refresh sessions, automated Flyway database migrations (`V1–V16`), hardened HTTPS Nginx production routing, and role-based JWT security.
 
 ---
 
@@ -39,7 +39,7 @@ The platform supports multi-copy book catalogs, email-verified member registrati
 
 The project has three application workspaces:
 - **`public-website/`**: The Athenaeum visitor website featuring a warm editorial reading-room layout, live public book discovery, subject browsing, category shelves, reader guides, and direct links into the member application. Start it with `docker compose up -d --build frontend public-website` and open `http://localhost:3200`. See [the public website guide](public-website/README.md).
-- **`backend/`**: Stateless Spring Boot 4.2 REST service handling business logic, PostgreSQL persistence, Flyway migrations (`V1–V14`), SMTP verification/password-reset/notification emails, HMAC-bucketed rate limiting, and HS256 JWT security.
+- **`backend/`**: Spring Boot 4.2 REST service handling business logic, PostgreSQL persistence, Flyway migrations (`V1–V16`), AES-GCM encrypted queued SMTP delivery, HMAC-bucketed rate limiting (`Retry-After`), and rotating refresh-cookie + HS256 JWT security.
 - **`frontend/`**: React 19 Single Page Application for readers, librarians, and administrators, built with Vite, TypeScript, and accessible CSS design tokens.
 
 ```text
@@ -55,7 +55,7 @@ Spring Boot REST API (http://127.0.0.1:8080)
    │  Enforces RBAC, circulation locks, loan limits, holds, and fine rules
    ▼
 PostgreSQL 17 Database (127.0.0.1:5545 or Docker internal :5432)
-   │  Flyway versioned schema migrations (V1–V14)
+   │  Flyway versioned schema migrations (V1–V16)
 ```
 
 > **Note on CORS**: Because Vite (in development) and Nginx (in staging/production) proxy `/api` and `/actuator` requests on the same origin, no wildcard CORS configuration is required.
@@ -81,7 +81,7 @@ library-management/
 │   │   │   ├── application-local.properties
 │   │   │   ├── application-staging.properties
 │   │   │   ├── application-production.properties
-│   │   │   └── db/migration/             # Flyway SQL migrations (V1–V14)
+│   │   │   └── db/migration/             # Flyway SQL migrations (V1–V16)
 │   │   └── test/                         # JUnit 5 unit tests & Testcontainers PostgreSQL integration/lifecycle tests
 │   ├── Dockerfile                        # Multi-stage Temurin 21 container image
 │   ├── pom.xml                           # Maven project dependencies
@@ -153,7 +153,8 @@ library-management/
   - **Scheduled Jobs & Notification Center**: `@Scheduled` jobs for nightly ready-hold expiration (`02:00`) and daily due-soon/overdue alerts (`08:00`), surfaced via a top-bar notification bell popover and optional SMTP / Mailpit email alerts.
 
 - **🛡️ Authentication, Rate Limiting & Edge Hardening**:
-  - Stateless authentication with HS256 JWT tokens via `Authorization: Bearer <token>` headers, immediate server-side `token_version` revocation on password/status/role changes, and PostgreSQL-backed HMAC-SHA256 rate limiting for logins (`V13`) and password resets (`V14`).
+  - Short-lived 15-minute HS256 JWT access tokens held in browser memory (`Authorization: Bearer <token>`) paired with rotating 7-day `HttpOnly; SameSite=Strict` refresh session cookies (`V16`), immediate server-side `token_version` revocation on password/status/role changes, and PostgreSQL-backed HMAC-SHA256 rate limiting with `Retry-After` headers for logins (`V13`), registration, and password resets (`V14`).
+  - Durable AES-GCM encrypted email outbox (`V15`) decoupling SMTP delivery from database transactions and HTTP request threads with exponential retry backoff.
   - Hardened production Nginx configuration with HTTP → HTTPS redirect, `http2`, TLS session caching, `Strict-Transport-Security`, strict `Content-Security-Policy` (zero inline scripts via external `/theme-init.js`), `Permissions-Policy`, and `gzip`.
   - Three user roles:
     - `MEMBER`: Browse the catalog, borrow available books, place holds, manage `My Bookshelf`, save Want to Read items, and submit book suggestions.
@@ -180,7 +181,7 @@ library-management/
 | **Language** | Java | 21 (LTS) | Modern language features (Records, Pattern Matching) |
 | **Security** | Spring Security & OAuth2 Resource Server | Managed by Spring Boot 4.2 | Stateless JWT auth, token revocation, and RBAC |
 | **Database** | PostgreSQL | 17 | Relational persistence with foreign key integrity |
-| **Migrations** | Flyway | Managed by Spring Boot 4.2 | Version-controlled SQL database migrations (`V1–V14`) |
+| **Migrations** | Flyway | Managed by Spring Boot 4.2 | Version-controlled SQL database migrations (`V1–V16`) |
 | **Testing (Backend)** | JUnit 5 & Testcontainers | Managed by Spring Boot 4.2 | Unit tests & real containerized PostgreSQL tests |
 | **Frontend Framework** | React | 19.1 (`frontend`) / 19.3 (`public-website`) | Component-based interactive UI |
 | **Language** | TypeScript | 5.8 (`frontend`) / 5.9 (`public-website`) | Full type safety matching backend DTOs |
@@ -323,7 +324,9 @@ All protected endpoints require an HTTP header:
 ### 1. Authentication, Registration & Password Recovery (`/api/auth`, `/api/membership-claims`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | **Public** | Authenticate with email & password (rate-limited); returns HS256 JWT access token |
+| `POST` | `/api/auth/login` | **Public** | Authenticate with email & password (rate-limited); returns short-lived HS256 JWT access token and sets `HttpOnly` refresh cookie |
+| `POST` | `/api/auth/refresh` | **Public** | Rotate the `HttpOnly` refresh cookie and issue a fresh access token |
+| `POST` | `/api/auth/logout` | **Public** | Revoke the refresh session and clear the refresh cookie |
 | `POST` | `/api/auth/register` | **Public** | Request a registration verification email (`202 Accepted`). See [registration and staff activation](docs/P0_STEP_01_REGISTRATION_SECURITY_REPORT.md) |
 | `POST` | `/api/auth/resend` | **Public** | Resend a registration verification email (`202 Accepted`) |
 | `POST` | `/api/auth/verify` | **Public** | Verify registration token and set full name & password |
@@ -333,6 +336,7 @@ All protected endpoints require an HTTP header:
 | `GET` | `/api/auth/me` | **Authenticated** | Returns current user subject email and granted roles |
 | `GET` | `/api/membership-claims` | **STAFF / ADMIN** | List pending offline-member account claims awaiting staff approval |
 | `POST` | `/api/membership-claims/{id}/approve` | **STAFF / ADMIN** | Approve a verified membership claim after identity verification |
+| `POST` | `/api/membership-claims/{id}/reject` | **STAFF / ADMIN** | Reject a pending membership claim |
 
 ### 2. Books & Physical Copies (`/api/books`)
 | Method | Endpoint | Access | Description |
@@ -384,6 +388,7 @@ All protected endpoints require an HTTP header:
 | `POST` | `/api/me/book-suggestions` | **Authenticated** | Submit a title & author suggestion for acquisition |
 | `GET` | `/api/me/book-suggestions` | **Authenticated** | List the signed-in member's book suggestions and status |
 | `GET` | `/api/book-suggestions` | **STAFF / ADMIN** | List pending reader book suggestions for acquisition review |
+| `DELETE` | `/api/book-suggestions/{id}` | **STAFF / ADMIN** | Dismiss a pending book suggestion and its duplicates |
 | `GET` | `/api/me/notifications` | **Authenticated** | List up to 30 recent notifications and unread badge count |
 | `POST` | `/api/me/notifications/{id}/read` | **Authenticated** | Mark a single notification as read |
 | `POST` | `/api/me/notifications/read-all` | **Authenticated** | Mark all unread notifications as read |

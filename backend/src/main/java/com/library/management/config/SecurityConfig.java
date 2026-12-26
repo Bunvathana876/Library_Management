@@ -93,6 +93,8 @@ public class SecurityConfig {
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/auth/login",
+                    "/api/auth/refresh",
+                    "/api/auth/logout",
                     "/api/auth/register",
                     "/api/auth/resend",
                     "/api/auth/verify",
@@ -140,6 +142,7 @@ public class SecurityConfig {
                     "/api/books",
                     "/api/books/**",
                     "/api/book-suggestions",
+                    "/api/book-suggestions/**",
                     "/api/members",
                     "/api/members/**",
                     "/api/loans",

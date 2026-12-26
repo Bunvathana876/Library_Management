@@ -276,11 +276,7 @@ public class LoanService {
 
         String heldForMemberName = null;
         if (holdRepository != null) {
-            Optional<Hold> nextWaitingOpt = holdRepository
-                .findFirstByBookIdAndStatusOrderByPlacedAtAscIdAsc(
-                    book.getId(),
-                    HoldStatus.WAITING
-                );
+            Optional<Hold> nextWaitingOpt = nextActiveWaiting(book);
             if (nextWaitingOpt.isPresent()) {
                 Hold nextHold = nextWaitingOpt.get();
                 nextHold.markReadyForPickup(now, today.plusDays(Hold.PICKUP_WINDOW_DAYS));
@@ -548,6 +544,17 @@ public class LoanService {
         return matches.isEmpty() ? Optional.empty() : Optional.of(matches.get(0));
     }
 
+    private Optional<Hold> nextActiveWaiting(Book book) {
+        for (Hold candidate : holdRepository.findAllByBookIdAndStatusOrderByPlacedAtAscIdAsc(
+                book.getId(), HoldStatus.WAITING)) {
+            Member member = memberRepository.findByIdForUpdate(candidate.getMember().getId()).orElse(null);
+            if (member != null && member.isActive()) return Optional.of(candidate);
+            candidate.markCancelled(Instant.now(clock));
+            holdRepository.save(candidate);
+        }
+        return Optional.empty();
+    }
+
     private void expireStaleReadyHoldsForBook(Book book, LocalDate today, Instant now) {
         if (holdRepository == null || book.getId() == null) {
             return;
@@ -565,10 +572,7 @@ public class LoanService {
                     notificationService.notifyHoldExpired(ready);
                 }
 
-                Optional<Hold> nextWaiting = holdRepository.findFirstByBookIdAndStatusOrderByPlacedAtAscIdAsc(
-                    book.getId(),
-                    HoldStatus.WAITING
-                );
+                Optional<Hold> nextWaiting = nextActiveWaiting(book);
                 if (nextWaiting.isPresent()) {
                     Hold promoted = nextWaiting.get();
                     promoted.markReadyForPickup(now, today.plusDays(Hold.PICKUP_WINDOW_DAYS));

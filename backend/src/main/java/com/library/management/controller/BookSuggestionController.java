@@ -40,4 +40,10 @@ public class BookSuggestionController {
     public List<BookSuggestionService.Suggestion> pending() {
         return suggestions.pending();
     }
+
+    @DeleteMapping("/api/book-suggestions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismiss(@PathVariable long id) {
+        suggestions.dismiss(id);
+    }
 }
