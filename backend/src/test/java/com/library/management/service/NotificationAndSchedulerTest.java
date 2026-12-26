@@ -146,6 +146,28 @@ class NotificationAndSchedulerTest {
     }
 
     @Test
+    void scheduledJobsSkipExecutionWhenAnotherInstanceHoldsAdvisoryLock() {
+        org.springframework.jdbc.core.JdbcTemplate jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), any())).thenReturn(false);
+
+        LibraryScheduledJobs jobs = new LibraryScheduledJobs(
+            holdService,
+            loanRepository,
+            loanService,
+            CirculationPolicyProperties.defaults(),
+            mock(NotificationService.class),
+            java.time.Clock.systemUTC(),
+            jdbc
+        );
+
+        assertEquals(0, jobs.runHoldExpirationJob());
+        ScheduledJobRunResponse reminders = jobs.runDueAndOverdueReminderJob();
+        assertEquals(0, reminders.dueSoonNotifications());
+        assertEquals(0, reminders.overdueNotifications());
+        verifyNoInteractions(holdService, loanRepository, loanService);
+    }
+
+    @Test
     void emailWaitsForCommitAndDeliveryFailureDoesNotEscape() {
         NotificationService service = new NotificationService(notificationRepository, mailSenderProvider,
             true, "no-reply@athenaeum.local");

@@ -45,7 +45,10 @@ public class MemberPortalController {
 
     @GetMapping("/want-to-read")
     public List<Book> getWantToRead(@AuthenticationPrincipal Jwt jwt) {
-        return bookService.getWantToRead(memberService.ensureMemberForEmail(jwt.getSubject(), null).getId());
+        long memberId = memberService.findLinkedMemberForEmail(jwt.getSubject())
+            .orElseGet(() -> memberService.ensureMemberForEmail(jwt.getSubject(), null))
+            .getId();
+        return bookService.getWantToRead(memberId);
     }
 
     @PutMapping("/want-to-read/{bookId}")
@@ -62,7 +65,10 @@ public class MemberPortalController {
 
     @GetMapping("/bookshelf")
     public MemberBookshelfResponse getBookshelf(@AuthenticationPrincipal Jwt jwt) {
-        return holdService.getBookshelf(jwt.getSubject(), true);
+        long memberId = memberService.findLinkedMemberForEmail(jwt.getSubject())
+            .orElseGet(() -> memberService.ensureMemberForEmail(jwt.getSubject(), null))
+            .getId();
+        return holdService.getBookshelfForMember(memberId);
     }
 
     @PostMapping("/loans/{id}/renew")

@@ -33,7 +33,10 @@ public class BookSuggestionController {
 
     @GetMapping("/api/me/book-suggestions")
     public List<BookSuggestionService.ReaderSuggestion> mine(@AuthenticationPrincipal Jwt jwt) {
-        return suggestions.forMember(members.ensureMemberForEmail(jwt.getSubject(), null).getId());
+        long memberId = members.findLinkedMemberForEmail(jwt.getSubject())
+            .orElseGet(() -> members.ensureMemberForEmail(jwt.getSubject(), null))
+            .getId();
+        return suggestions.forMember(memberId);
     }
 
     @GetMapping("/api/book-suggestions")

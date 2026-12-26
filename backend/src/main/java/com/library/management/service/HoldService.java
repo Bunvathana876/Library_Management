@@ -37,8 +37,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 @Service
 public class HoldService {
@@ -232,9 +234,8 @@ public class HoldService {
         return loanService.borrow(new BorrowRequest(hold.getBook().getId(), hold.getMember().getId(), copyId));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<HoldResponse> getActiveHoldsForDesk() {
-        expireStaleReadyHoldsInternal();
         List<Hold> active = holdRepository.findAllByStatusInOrderByPlacedAtAscIdAsc(ACTIVE_STATUSES);
         Map<Long, Integer> queueCounters = new HashMap<>();
         Map<Long, Integer> positionByHoldId = new HashMap<>();
@@ -261,14 +262,25 @@ public class HoldService {
             .toList();
     }
 
+    @Transactional(readOnly = true)
+    public MemberBookshelfResponse getBookshelfForMember(Long memberId) {
+        Member member = memberRepository.findById(memberId)
+            .orElseThrow(() -> new ResourceNotFoundException("Member", memberId));
+        return buildBookshelf(member);
+    }
+
     @Transactional
     public MemberBookshelfResponse getBookshelf(String userEmail, boolean autoProvisionMember) {
         Member member = autoProvisionMember
-            ? memberService.ensureMemberForEmail(userEmail, null)
+            ? memberService.findLinkedMemberForEmail(userEmail)
+                .orElseGet(() -> memberService.ensureMemberForEmail(userEmail, null))
             : memberService.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("No member profile found for " + userEmail));
 
-        expireStaleReadyHoldsInternal();
+        return buildBookshelf(member);
+    }
+
+    private MemberBookshelfResponse buildBookshelf(Member member) {
         LocalDate today = LocalDate.now(clock);
         List<Loan> activeLoanEntities = loanRepository.findAllByMemberIdAndReturnedOnIsNullOrderByDueOnAsc(member.getId());
         List<Loan> returnedEntities = loanRepository.findAllByMemberIdAndReturnedOnIsNotNullOrderByReturnedOnDescIdDesc(member.getId());
@@ -276,7 +288,14 @@ public class HoldService {
         List<Hold> activeHoldEntities = holdRepository.findAllByMemberIdAndStatusInOrderByPlacedAtDescIdDesc(member.getId(), ACTIVE_STATUSES);
         List<Hold> pastHoldEntities = holdRepository.findAllByMemberIdAndStatusInOrderByPlacedAtDescIdDesc(member.getId(), PAST_STATUSES);
 
-        BigDecimal unpaidFinesTotal = loanService.calculateUnpaidFines(member.getId(), today);
+        Map<Long, BigDecimal> unpaidMap = loanService.calculateUnpaidFinesByMemberIds(
+            List.of(member.getId()),
+            today,
+            activeLoanEntities
+        );
+        BigDecimal unpaidFinesTotal = unpaidMap != null
+            ? unpaidMap.getOrDefault(member.getId(), BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP))
+            : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         boolean fineBlocked = unpaidFinesTotal.compareTo(policy.getFineBlockThreshold()) >= 0;
         boolean limitReached = activeLoanEntities.size() >= policy.getMaxActiveLoans();
         boolean borrowingBlocked = !member.isActive() || fineBlocked || limitReached;
@@ -291,15 +310,25 @@ public class HoldService {
             blockReason = "Maximum active loan limit (" + policy.getMaxActiveLoans() + ") reached";
         }
 
-        Set<Long> booksWithActiveHolds = holdRepository.findBookIdsByStatusIn(ACTIVE_STATUSES);
+        List<Long> loanBookIds = Stream.of(activeLoanEntities, returnedEntities, fineEntities)
+            .flatMap(List::stream)
+            .map(Loan::getBook)
+            .filter(Objects::nonNull)
+            .map(Book::getId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+        Set<Long> booksWithActiveHolds = loanBookIds.isEmpty()
+            ? Set.of()
+            : holdRepository.findBookIdsByBookIdInAndStatusIn(loanBookIds, ACTIVE_STATUSES);
         BigDecimal dailyRate = policy.getDailyFineRate();
 
         List<LoanResponse> activeLoans = activeLoanEntities.stream()
-            .map(loan -> LoanResponse.from(loan, booksWithActiveHolds.contains(loan.getBook().getId()), null, dailyRate, fineBlocked))
+            .map(loan -> LoanResponse.from(loan, booksWithActiveHolds.contains(loan.getBook().getId()), null, dailyRate, fineBlocked, today))
             .toList();
 
         List<LoanResponse> returnHistory = returnedEntities.stream()
-            .map(loan -> LoanResponse.from(loan, booksWithActiveHolds.contains(loan.getBook().getId()), null, dailyRate, fineBlocked))
+            .map(loan -> LoanResponse.from(loan, booksWithActiveHolds.contains(loan.getBook().getId()), null, dailyRate, fineBlocked, today))
             .toList();
 
         java.util.LinkedHashMap<Long, LoanResponse> fineMap = new java.util.LinkedHashMap<>();
@@ -311,14 +340,15 @@ public class HoldService {
         for (Loan settled : fineEntities) {
             fineMap.putIfAbsent(
                 settled.getId(),
-                LoanResponse.from(settled, booksWithActiveHolds.contains(settled.getBook().getId()), null, dailyRate, fineBlocked)
+                LoanResponse.from(settled, booksWithActiveHolds.contains(settled.getBook().getId()), null, dailyRate, fineBlocked, today)
             );
         }
 
+        Map<Long, Integer> queuePositions = computeQueuePositions(activeHoldEntities);
         List<HoldResponse> activeHolds = new ArrayList<>();
         for (Hold hold : activeHoldEntities) {
             int pos = hold.getStatus() == HoldStatus.WAITING
-                ? computeQueuePosition(hold.getBook().getId(), hold.getId())
+                ? queuePositions.getOrDefault(hold.getId(), 0)
                 : 0;
             activeHolds.add(HoldResponse.from(hold, pos));
         }
@@ -439,6 +469,25 @@ public class HoldService {
             holdRepository.save(candidate);
         }
         return Optional.empty();
+    }
+
+    private Map<Long, Integer> computeQueuePositions(List<Hold> activeHolds) {
+        List<Long> waitingBookIds = activeHolds.stream()
+            .filter(h -> h.getStatus() == HoldStatus.WAITING && h.getBook() != null && h.getBook().getId() != null)
+            .map(h -> h.getBook().getId())
+            .distinct()
+            .toList();
+        if (waitingBookIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> positions = new HashMap<>();
+        Map<Long, Integer> counters = new HashMap<>();
+        for (Object[] row : holdRepository.findHoldIdsByBookIdsAndStatusOrdered(waitingBookIds, HoldStatus.WAITING)) {
+            if (row != null && row.length >= 2 && row[0] instanceof Long bookId && row[1] instanceof Long holdId) {
+                positions.put(holdId, counters.merge(bookId, 1, Integer::sum));
+            }
+        }
+        return positions;
     }
 
     private int computeQueuePosition(Long bookId, Long holdId) {

@@ -148,10 +148,10 @@ class BookServiceTest {
         Book uncategorized = new Book("Unknown", "Anon", 2000);
         ReflectionTestUtils.setField(uncategorized, "id", 3L);
 
-        when(bookRepository.findAll()).thenReturn(List.of(csBook, fictionBook, uncategorized));
+        when(bookRepository.findByNormalizedCategory("computer science")).thenReturn(List.of(csBook));
         when(holdRepository.countActiveHoldsByBookIds(eq(List.of(1L)), anyCollection()))
             .thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
-        when(holdRepository.findBookIdsByStatus(HoldStatus.READY_FOR_PICKUP)).thenReturn(Set.of(1L));
+        when(holdRepository.findBookIdsByBookIdInAndStatus(List.of(1L), HoldStatus.READY_FOR_PICKUP)).thenReturn(Set.of(1L));
         when(bookCopyRepository.countCopiesByBookIdsAndStatus(List.of(1L))).thenReturn(List.of(
             new Object[]{1L, BookCopyStatus.AVAILABLE, 1L},
             new Object[]{1L, BookCopyStatus.LOANED, 2L},

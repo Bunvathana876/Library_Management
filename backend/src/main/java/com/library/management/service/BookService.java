@@ -75,23 +75,24 @@ public class BookService {
 
     @Transactional(readOnly = true)
     public List<Book> getAllBooks(String search, String category) {
+        boolean hasSearch = search != null && !search.isBlank();
+        boolean hasCategory = category != null && !category.isBlank();
+        String targetCategory = hasCategory ? category.strip().toLowerCase(Locale.ROOT) : null;
+
         List<Book> books;
-        if (search == null || search.isBlank()) {
+        if (!hasSearch && !hasCategory) {
             books = bookRepository.findAll();
+        } else if (!hasSearch) {
+            books = bookRepository.findByNormalizedCategory(targetCategory);
         } else {
             String keyword = search.strip();
             String normalizedKeyword = keyword.replaceAll("[\\s-]+", "");
             if (normalizedKeyword.isEmpty()) {
                 normalizedKeyword = keyword;
             }
-            books = bookRepository.searchBooks(keyword, normalizedKeyword);
-        }
-
-        if (category != null && !category.isBlank()) {
-            String targetCategory = category.strip().toLowerCase(Locale.ROOT);
-            books = books.stream()
-                .filter(b -> b.getCategory() != null && b.getCategory().strip().toLowerCase(Locale.ROOT).equals(targetCategory))
-                .toList();
+            books = hasCategory
+                ? bookRepository.searchBooksInCategory(keyword, normalizedKeyword, targetCategory)
+                : bookRepository.searchBooks(keyword, normalizedKeyword);
         }
 
         return enrichBookSummaries(books);
@@ -431,7 +432,7 @@ public class BookService {
                     countsByBookId.put(bookId, count.intValue());
                 }
             }
-            Set<Long> readyBookIds = holdRepository.findBookIdsByStatus(HoldStatus.READY_FOR_PICKUP);
+            Set<Long> readyBookIds = holdRepository.findBookIdsByBookIdInAndStatus(bookIds, HoldStatus.READY_FOR_PICKUP);
             for (Book book : books) {
                 if (book.getId() != null) {
                     int count = countsByBookId.getOrDefault(book.getId(), 0);
