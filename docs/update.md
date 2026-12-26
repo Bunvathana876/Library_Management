@@ -262,17 +262,13 @@ Do not weaken or remove these existing safeguards while implementing updates:
     2. Split modal state and sub-sections (`CopyInventorySection`, `LoanTable`, `ScannerCameraPanel`, `IsbnAutoFillSection`) into focused feature components.
     3. Consider migrating hash routes (`#books/123`) to `react-router-dom` clean URLs (`/books/123`).
 
-- [ ] **Step 19 — Complete Public Website SEO & Real Library Contact Details**
-  - **Why it matters:** `public-website/src/main.tsx` (lines 56–77) already updates `<title>`, `<meta name="description">`, `og:title`, and `og:description` for static routes, and production builds switch `robots` to `index,follow`. However:
-    - `/discover/:id` (`Catalog.tsx` lines 127–182) uses generic fallback tags (`"Book details | Athenaeum"`) instead of the actual book title, author, and cover image.
-    - There is no `og:image`, `<link rel="canonical">`, `JSON-LD` (`Library` / `Book`), or `sitemap.xml` referenced by `public-website/public/robots.txt`.
-    - `/contact` (`Information.tsx` lines 219–242) only provides generic circulation-desk copy—no physical address, opening hours, holiday notices, phone number, or support email.
-  - **Exact location:** `public-website/src/main.tsx`, `public-website/src/Catalog.tsx` (lines 127–182), `public-website/src/Information.tsx` (lines 219–242), `public-website/index.html`, `public-website/public/robots.txt`.
+- [x] **Step 19 — Complete Public Website SEO & Real Library Contact Details**
+  - **Why it matters:** `public-website` needed dynamic per-book OpenGraph/canonical/JSON-LD metadata, a `sitemap.xml` referenced by `robots.txt`, a default `og:image`, and configurable library address, opening hours, holiday notice, phone, and email on `/contact` and the footer.
+  - **Exact location:** `public-website/src/seo.ts`, `public-website/src/libraryInfo.ts`, `public-website/src/main.tsx`, `public-website/src/Catalog.tsx`, `public-website/src/Information.tsx`, `public-website/index.html`, `public-website/public/robots.txt`, `public-website/public/sitemap.xml`, `public-website/vite.config.ts`.
   - **How to update:**
-    1. Set dynamic book title, author description, and `og:image` inside `BookDetails` once loaded, plus `<link rel="canonical">`.
-    2. Inject `JSON-LD` (`Library` schema on Home, `Book` schema on `/discover/:id`).
-    3. Add a default `og:image` and generate `sitemap.xml` referenced from `robots.txt`.
-    4. Make library address, opening hours, holiday closures, phone, and support email configurable and display them in `/contact` and the footer.
+    1. Added `seo.ts` setting dynamic book title, description, safe `og:image`, `<link rel="canonical">`, and `JSON-LD` (`Library` on Home, `Book` on `/discover/:id`).
+    2. Added default `og:image` and `<link rel="canonical">` to `public-website/index.html`, added `public-website/public/sitemap.xml` referenced from `robots.txt`, and wired origin rewriting via `VITE_PUBLIC_ORIGIN` in `vite.config.ts`.
+    3. Added `libraryInfo.ts` reading build-time `VITE_LIBRARY_*` env vars (passed through `compose.production.yaml` and `public-website/Dockerfile`), rendered on `/contact` and the site footer with Vitest tests.
 
 ---
 

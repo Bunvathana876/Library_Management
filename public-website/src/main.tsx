@@ -11,7 +11,9 @@ import {
 import { ArrowUpRight, BookOpen, Menu, X } from "lucide-react";
 import { Home } from "./Home";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { libraryInfo, telHref } from "./libraryInfo";
 import { loginUrl, catalogUrl } from "./MemberLinks";
+import { buildLibrarySchema, setPageMetadata, setStructuredData } from "./seo";
 import "./style.css";
 const Information = lazy(() => import("./Information"));
 const Discover = lazy(() =>
@@ -62,20 +64,21 @@ function Site() {
         : { "/contact": "Contact", "/how-it-works": "How it works" }[
             pathname
           ] || "Page not found");
-    document.title = name + " | Athenaeum";
     const description =
       descriptions[pathname] ||
       (pathname.startsWith("/discover/")
         ? "View catalog information and availability for this book."
         : "Find your way back to the Athenaeum catalog.");
-    document
-      .querySelectorAll(
-        'meta[name="description"],meta[property="og:description"]',
-      )
-      .forEach((meta) => meta.setAttribute("content", description));
-    document
-      .querySelector('meta[property="og:title"]')
-      ?.setAttribute("content", document.title);
+    setPageMetadata({
+      title: `${name} | ${libraryInfo.name}`,
+      description,
+      canonicalPath: pathname || "/",
+    });
+    if (pathname === "/") {
+      setStructuredData(buildLibrarySchema());
+    } else if (!pathname.startsWith("/discover/")) {
+      setStructuredData(null);
+    }
     if (last.current !== pathname) {
       window.scrollTo(0, 0);
       document
@@ -138,7 +141,14 @@ function Site() {
         </Suspense>
       </main>
       <footer>
-        <Brand />
+        <div className="footer-brand">
+          <Brand />
+          <p className="footer-meta">
+            {libraryInfo.hours} ·{" "}
+            <a href={telHref(libraryInfo.phone)}>{libraryInfo.phone}</a> ·{" "}
+            <a href={`mailto:${libraryInfo.email}`}>{libraryInfo.email}</a>
+          </p>
+        </div>
         <nav aria-label="Footer navigation">
           {[
             ["/how-it-works", "How it works"],

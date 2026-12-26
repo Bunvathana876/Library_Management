@@ -191,6 +191,37 @@
 .info-help .under {
   margin: 0;
 }
+.contact-details {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 28px;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.contact-details > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  gap: 6px 20px;
+  align-items: baseline;
+}
+.contact-details dt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.contact-details dd {
+  margin: 0;
+  line-height: 1.5;
+}
+.contact-details dd a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.contact-details dd a:hover {
+  color: var(--rust);
+}
 .missing .kicker {
   font-size: 14px;
   color: var(--rust);

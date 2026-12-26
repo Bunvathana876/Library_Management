@@ -217,4 +217,20 @@ describe("public-website pages and components", () => {
     expect(container.textContent).toContain("404");
     expect(container.textContent).toContain("Page not found.");
   });
+
+  it("renders configurable address, hours, holiday notice, phone, and email on /contact", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/contact"]}>
+          <Information />
+        </MemoryRouter>,
+      );
+    });
+
+    expect(container.textContent).toContain("Address");
+    expect(container.textContent).toContain("Opening hours");
+    expect(container.textContent).toContain("Holiday notice");
+    expect(container.querySelector('a[href^="tel:"]')).not.toBeNull();
+    expect(container.querySelector('a[href^="mailto:"]')).not.toBeNull();
+  });
 });

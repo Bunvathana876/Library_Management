@@ -61,6 +61,13 @@ services:
       args:
         MEMBER_BUILD_MODE: production
         VITE_MEMBER_APP_URL: *member_url
+        VITE_PUBLIC_ORIGIN: https://${PUBLIC_HOST:?Set a different public website hostname}
+        VITE_LIBRARY_NAME: ${VITE_LIBRARY_NAME:-}
+        VITE_LIBRARY_ADDRESS: ${VITE_LIBRARY_ADDRESS:-}
+        VITE_LIBRARY_HOURS: ${VITE_LIBRARY_HOURS:-}
+        VITE_LIBRARY_HOLIDAY_NOTICE: ${VITE_LIBRARY_HOLIDAY_NOTICE:-}
+        VITE_LIBRARY_PHONE: ${VITE_LIBRARY_PHONE:-}
+        VITE_LIBRARY_EMAIL: ${VITE_LIBRARY_EMAIL:-}
     restart: unless-stopped
     networks: [web]
     healthcheck:

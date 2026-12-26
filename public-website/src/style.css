@@ -614,6 +614,24 @@ footer nav {
     font-size: 13px;
   }
 }
+.footer-brand {
+  display: grid;
+  gap: 6px;
+}
+.footer-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.footer-meta a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.footer-meta a:hover {
+  color: var(--ink);
+}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;

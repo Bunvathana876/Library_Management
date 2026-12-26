@@ -4,9 +4,12 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   booksPath,
   CatalogError,
+  coverUrl,
   latestAccessions,
   type Book,
 } from "./catalogApi";
+import { libraryInfo } from "./libraryInfo";
+import { buildBookSchema, setPageMetadata, setStructuredData } from "./seo";
 import { BookList, Cover, Feedback, useCatalog } from "./Shelf";
 export function Discover() {
   const [params, setParams] = useSearchParams();
@@ -138,6 +141,27 @@ export function BookDetails({
   const missing =
     !validId ||
     (result?.error instanceof CatalogError && result.error.status === 404);
+  useEffect(() => {
+    if (!book) return;
+    const statusText = book.available
+      ? "Available to borrow"
+      : "Currently unavailable";
+    const metaParts = [
+      `${book.title} by ${book.author}`,
+      book.category,
+      book.publicationYear ? String(book.publicationYear) : null,
+      statusText,
+    ].filter(Boolean);
+    setPageMetadata({
+      title: `${book.title} by ${book.author} | ${libraryInfo.name}`,
+      description: `${metaParts.join(" · ")}.`,
+      canonicalPath: `/discover/${book.id}`,
+      ogImage: coverUrl(book),
+      ogType: "book",
+    });
+    setStructuredData(buildBookSchema(book));
+    return () => setStructuredData(null);
+  }, [book]);
   return (
     <section className="catalog-page">
       <Link to="/discover">← Discover books</Link>
