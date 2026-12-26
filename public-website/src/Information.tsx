@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Photograph } from "./Home";
+import { libraryInfo, telHref } from "./libraryInfo";
 import { joinUrl, loginUrl } from "./MemberLinks";
 import "./information.css";
 
@@ -229,6 +230,32 @@ function Contact() {
           can look up your account.
         </p>
       </div>
+      <dl className="contact-details">
+        <div>
+          <dt>Address</dt>
+          <dd>{libraryInfo.address}</dd>
+        </div>
+        <div>
+          <dt>Opening hours</dt>
+          <dd>{libraryInfo.hours}</dd>
+        </div>
+        <div>
+          <dt>Holiday notice</dt>
+          <dd>{libraryInfo.holidayNotice}</dd>
+        </div>
+        <div>
+          <dt>Phone</dt>
+          <dd>
+            <a href={telHref(libraryInfo.phone)}>{libraryInfo.phone}</a>
+          </dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd>
+            <a href={`mailto:${libraryInfo.email}`}>{libraryInfo.email}</a>
+          </dd>
+        </div>
+      </dl>
       <div className="info-help">
         <a className="under" href={loginUrl}>
           Check my account <ArrowUpRight />

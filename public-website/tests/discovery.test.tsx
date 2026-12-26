@@ -94,12 +94,51 @@ it("shows a missing-title message for a deleted book", async () => {
   expect(container.querySelector("h1")?.textContent).toBe("Book not found");
 });
 
-it("links the displayed title to sign-in and the exact member book", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
-    id: 31, title: "Selected title", author: "Writer", available: false,
-  })));
+it("links the displayed title to sign-in and sets dynamic SEO metadata + Book JSON-LD", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({
+        id: 31,
+        title: "Selected title",
+        author: "Writer",
+        publicationYear: 2024,
+        isbn: "9780132350884",
+        category: "Computer Science",
+        coverUrl: "https://covers.example.test/31.jpg",
+        available: false,
+      }),
+    ),
+  );
   await render("/discover/31");
   const link = container.querySelector<HTMLAnchorElement>("a.catalog-action")!;
   expect(new URL(link.href).searchParams.get("auth")).toBe("login");
   expect(link.hash).toBe("#books/31");
+
+  expect(document.title).toContain("Selected title by Writer");
+  expect(
+    document.head
+      .querySelector('meta[name="description"]')
+      ?.getAttribute("content"),
+  ).toContain("Selected title by Writer");
+  expect(
+    document.head
+      .querySelector('meta[property="og:image"]')
+      ?.getAttribute("content"),
+  ).toBe("https://covers.example.test/31.jpg");
+  expect(
+    document.head.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+  ).toContain("/discover/31");
+
+  const ldScript = document.head.querySelector(
+    'script[type="application/ld+json"][data-seo-ld="true"]',
+  );
+  expect(ldScript).not.toBeNull();
+  const schema = JSON.parse(ldScript!.textContent || "{}") as Record<
+    string,
+    unknown
+  >;
+  expect(schema["@type"]).toBe("Book");
+  expect(schema.name).toBe("Selected title");
+  expect(schema.isbn).toBe("9780132350884");
 });
