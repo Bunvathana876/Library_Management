@@ -116,20 +116,8 @@ export function OverviewPage({
     const featuredBooks = books.slice(0, 4);
     return (
       <>
-        <section
-          className={
-            featuredBooks.length > 0
-              ? 'discover-hero-band'
-              : 'discover-hero-band discover-hero-band--compact'
-          }
-          aria-labelledby="collection-heading"
-        >
-          <div className="discover-hero-header">
-            <div>
-              <p className="discover-hero-sub">A place for your next chapter.</p>
-            </div>
-          </div>
-
+        <section className="discover-hero-band" aria-labelledby="discover-heading">
+          <h2 className="discover-hero-title" id="discover-heading">A place for your next chapter.</h2>
           <form className="discover-search-bar" role="search" onSubmit={handleHeroSearch}>
             <div className="discover-search-cat-wrap">
               <label htmlFor="discover-hero-category" className="visually-hidden">
@@ -156,7 +144,7 @@ export function OverviewPage({
                 type="search"
                 className="discover-search-input"
                 aria-label="Find a book by title, author, or ISBN"
-                placeholder="Find the book you like..."
+                placeholder="Title or author"
                 value={heroQuery}
                 onChange={(e) => setHeroQuery(e.target.value)}
               />
@@ -166,9 +154,11 @@ export function OverviewPage({
               Search
             </button>
           </form>
+        </section>
 
+        <section aria-labelledby="collection-heading">
           <div className="discover-section-head">
-            <h3 id="collection-heading">Book Recommendations</h3>
+            <h3 id="collection-heading">From the collection</h3>
             <button
               type="button"
               className="discover-pill-btn"
@@ -243,7 +233,7 @@ export function OverviewPage({
         {categoryShelves.length > 0 ? (
           <section className="discover-cat-section" aria-labelledby="discover-category-heading">
             <div className="discover-section-head">
-              <h3 id="discover-category-heading">Book Category</h3>
+              <h3 id="discover-category-heading">Browse by subject</h3>
               <button
                 type="button"
                 className="discover-grid-icon-btn"
@@ -310,7 +300,7 @@ export function OverviewPage({
 
   return (
     <>
-      <section className="discover-hero-band discover-hero-band--compact">
+      <section className="discover-hero-band">
         <div className="discover-hero-header">
           <div>
             <div className="eyebrow">Circulation overview</div>

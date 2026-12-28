@@ -1,4 +1,4 @@
-/* Application shell, warm-sand editorial discovery hero, and responsive page composition. */
+/* Application shell */
 .app-shell {
   display: flex;
   min-height: 100dvh;
@@ -14,7 +14,7 @@
   overflow-x: clip;
 }
 
-/* Left Rail Navigation — crisp white rail with circular icon badges */
+/* Workspace navigation */
 .sidebar {
   width: var(--sidebar-width);
   flex-shrink: 0;
@@ -24,7 +24,7 @@
   top: 0;
   height: 100dvh;
   overflow-y: auto;
-  padding: 26px 20px 22px;
+  padding: 20px 16px;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
   border-inline-end: 1px solid var(--sidebar-border);
@@ -49,21 +49,13 @@
   margin-bottom: 6px;
 }
 
-.brand-name {
-  font-family: var(--font-sans);
-  font-size: 0.9375rem;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-primary);
+.brand-identity svg {
+  color: var(--rust);
 }
 
-.brand-tagline {
-  color: var(--sidebar-text-muted);
-  font-size: 0.6875rem;
-  line-height: 1.3;
-  margin-top: 2px;
+.brand-name {
+  font: 500 1.65rem/1.1 var(--font-book);
+  letter-spacing: -0.045em;
 }
 
 .drawer-close-btn,
@@ -72,7 +64,7 @@
 }
 
 .nav-section-label {
-  padding: 14px 4px 10px;
+  padding: 20px 12px 10px;
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.09em;
@@ -90,8 +82,8 @@
 
 .nav-item-btn {
   width: 100%;
-  min-height: 40px;
-  padding: 5px 8px 5px 4px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -120,7 +112,7 @@
 
 .nav-item-btn[aria-current='page'] {
   background: var(--sidebar-active-bg);
-  color: var(--text-primary);
+  color: var(--accent-text);
   font-weight: 700;
 }
 
@@ -132,36 +124,17 @@
 }
 
 .nav-icon-circle {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-pill);
-  background: var(--nav-icon-bg);
-  color: var(--sidebar-text-secondary);
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.nav-item-btn:hover .nav-icon-circle {
-  color: var(--text-primary);
-}
-
-.nav-item-btn[aria-current='page'] .nav-icon-circle {
-  background: var(--nav-coral);
-  color: #ffffff;
-  box-shadow: 0 6px 14px rgb(238 103 72 / 0.28);
-}
-
-.nav-item-left svg {
-  flex-shrink: 0;
+.nav-item-btn[aria-current='page'] .nav-count {
+  background: rgb(127 127 127 / 24%);
+  color: inherit;
 }
 
 .nav-count {
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
@@ -170,6 +143,7 @@
 
 .nav-count[data-tone='danger'] {
   color: var(--danger);
+  background: var(--danger-soft);
   font-weight: 600;
 }
 
@@ -191,8 +165,8 @@
 
 .sidebar-utility-btn {
   width: 100%;
-  min-height: 38px;
-  padding: 5px 8px 5px 4px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -214,7 +188,7 @@
 }
 
 .sidebar-footer {
-  padding-top: 12px;
+  padding: 16px 12px 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -279,39 +253,7 @@
   margin-inline-start: auto;
 }
 
-/* Signature lower-left geometric book library badge */
-.sidebar-art-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding-top: 8px;
-}
-
-.sidebar-art-tile {
-  width: 112px;
-  height: 112px;
-  border-radius: 22px;
-  overflow: hidden;
-  box-shadow: 0 12px 24px -10px rgb(166 112 214 / 0.34);
-  background: linear-gradient(135deg, #e5b7fb 0%, #d39ef7 100%);
-}
-
-.sidebar-art-tile svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.sidebar-art-caption {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--sidebar-text-muted);
-}
-
-/* Top Utility Bar — blends into the warm-sand editorial header band */
+/* Workspace header */
 .topbar {
   position: sticky;
   top: 0;
@@ -321,25 +263,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 36px 10px;
-  background: var(--hero-sand);
-  border-bottom: 0;
-}
-
-.topbar::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: min(30%, 340px);
-  background: var(--hero-sand-deep);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.topbar > * {
-  position: relative;
-  z-index: 1;
+  padding: 12px max(36px, (100% - var(--content-max-width)) / 2 + 36px);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .topbar-left {
@@ -386,15 +312,15 @@
 }
 
 .topbar-user-chip:hover {
-  background: rgb(255 255 255 / 0.42);
+  background: var(--bg-surface-muted);
 }
 
 .topbar-avatar {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, #f6c95e 0%, #e49b3e 100%);
-  color: #1c1914;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.8125rem;
   font-weight: 700;
   display: inline-flex;
@@ -447,46 +373,30 @@
   width: 100%;
   max-width: var(--content-max-width);
   margin-inline: auto;
-  padding: 0 36px 64px;
+  padding: 28px 36px 64px;
   display: flex;
   flex-direction: column;
   gap: 28px;
   min-width: 0;
 }
 
-/* Warm-Sand Curved Hero Band (matches reference image top Discover zone) */
+/* Collection and circulation headers */
 .discover-hero-band {
-  position: relative;
-  margin-inline: -36px;
-  padding: 4px 36px 0;
-  isolation: isolate;
+  padding: clamp(20px, 3cqi, 36px);
+  background: var(--hero-bg);
+  border-radius: var(--radius-lg);
 }
 
-.discover-hero-band::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 156px 0;
-  background: var(--hero-sand);
-  border-bottom-left-radius: 48px;
-  z-index: -2;
+.discover-hero-band > .discover-hero-title {
+  margin-bottom: 20px;
 }
 
-.discover-hero-band::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 156px auto;
-  width: min(30%, 340px);
-  background: var(--hero-sand-deep);
-  z-index: -1;
-}
-
-.discover-hero-band--compact::before,
-.discover-hero-band--compact::after {
-  inset-block-end: 0;
-}
-
-.discover-hero-band--compact {
-  padding-bottom: 24px;
+@container page (min-width: 48rem) {
+  .discover-hero-band:has(> .discover-hero-title) {
+    padding-block: 40px;
+    padding-inline-end: 31%;
+    background: var(--hero-bg) url('/reading-stack.svg') right 4% center / min(25%, 264px) auto no-repeat;
+  }
 }
 
 .discover-hero-header {
@@ -495,41 +405,45 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+}
+
+.discover-hero-header + form {
+  margin-top: 20px;
 }
 
 .discover-hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(1.65rem, 2.2vw, 2rem);
-  font-weight: 700;
-  line-height: 1.15;
+  font: 500 clamp(1.8rem, 4cqi, 2.75rem)/1.12 var(--font-book);
   letter-spacing: -0.025em;
   color: var(--text-primary);
 }
 
 .discover-hero-sub {
-  margin-top: 2px;
+  margin-top: 8px;
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
-/* Floating White Pill Search Bar with inline Category Select & Deep Forest Search CTA */
+/* Catalog search */
 .discover-search-bar {
   display: flex;
   align-items: center;
   gap: 0;
-  max-width: 560px;
+  max-width: 680px;
   width: 100%;
   padding: 6px 6px 6px 14px;
   background: var(--bg-surface);
   border-radius: 14px;
   box-shadow: 0 10px 26px rgb(20 22 24 / 0.06);
-  border: 1px solid rgb(20 22 24 / 0.05);
-  margin-bottom: 24px;
+  border: 1px solid var(--border-strong);
+}
+
+.discover-search-bar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .discover-search-bar--wide {
-  max-width: 720px;
+  max-width: none;
   margin-bottom: 16px;
 }
 
@@ -552,6 +466,8 @@
   padding: 8px 24px 8px 4px;
   cursor: pointer;
   min-width: 112px;
+  max-width: 30cqi;
+  text-overflow: ellipsis;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235c6168' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 4px center;
@@ -612,7 +528,7 @@
 
 .discover-search-submit {
   flex-shrink: 0;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 22px;
   border: 0;
   border-radius: 10px;
@@ -639,7 +555,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: 1040px;
   margin-bottom: 16px;
 }
 
@@ -694,12 +609,11 @@
   border-color: var(--border-strong);
 }
 
-/* Overlapping 4-Column Book Recommendation Showcase */
+/* Featured books */
 .discover-rec-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
-  max-width: 1040px;
 }
 
 .discover-rec-card {
@@ -711,34 +625,28 @@
 
 .discover-rec-cover-btn {
   position: relative;
-  display: block;
+  display: grid;
+  place-items: center;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  max-height: 292px;
-  padding: 0;
+  padding: 20px;
   border: 0;
-  border-radius: 14px;
-  background: transparent;
-  overflow: hidden;
-  box-shadow: var(--shadow-book);
-  transition:
-    transform var(--duration-normal) var(--ease-out),
-    box-shadow var(--duration-normal) var(--ease-out);
+  border-radius: var(--radius-card);
+  background: var(--pedestal-bg);
 }
 
-.discover-rec-cover-btn .discover-rec-cover-img,
-.discover-rec-cover-btn .book-cover-placeholder {
-  width: 100%;
-  height: 100%;
+.discover-rec-cover-btn .discover-rec-cover-img {
+  width: min(78%, 158px);
+  height: auto;
+  aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: 14px;
-  box-shadow: none;
+  border-radius: 3px 7px 7px 3px;
+  box-shadow: var(--shadow-book);
+  transition: transform var(--duration-normal) var(--ease-out);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .discover-rec-card:hover .discover-rec-cover-btn {
-    transform: translateY(-6px);
-    box-shadow: 0 24px 40px -10px rgb(25 22 18 / 0.34);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .discover-rec-cover-btn:hover .discover-rec-cover-img {
+    transform: translateY(-4px);
   }
 }
 
@@ -771,11 +679,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-top: 2px;
 }
 
-/* Book Category Pedestal Shelf (matches bottom row in reference image) */
+/* Subjects */
 .discover-cat-section {
   display: flex;
   flex-direction: column;
@@ -786,7 +695,6 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
-  max-width: 1040px;
 }
 
 .discover-cat-card {
@@ -826,7 +734,7 @@
 }
 
 .discover-cat-card[aria-pressed='true'] .discover-cat-stage::before {
-  background: var(--nav-coral-soft);
+  background: var(--rust-soft);
   border-color: rgb(238 103 72 / 0.32);
 }
 
@@ -865,7 +773,7 @@
 }
 
 .discover-cat-card[aria-pressed='true'] .discover-cat-name {
-  color: var(--nav-coral);
+  color: var(--rust);
 }
 
 /* Secondary filter strip below floating search pill in Catalog */
@@ -877,15 +785,15 @@
 }
 
 .discover-filter-row .catalog-select-wrap {
-  flex: 0 1 11rem;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 
 .discover-filter-row .catalog-select {
   background-color: var(--bg-surface);
-  border-color: rgb(20 22 24 / 0.08);
+  border-color: var(--border-strong);
   border-radius: 10px;
-  min-height: 38px;
+  min-height: 44px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -919,7 +827,6 @@
   justify-content: space-between;
   align-items: flex-end;
   gap: 16px;
-  padding-top: 24px;
   padding-bottom: 4px;
 }
 
@@ -945,7 +852,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--nav-coral);
+  color: var(--rust);
   margin-bottom: 8px;
 }
 
@@ -1091,7 +998,7 @@
 }
 
 .operational-summary > div[data-attention='true'] {
-  border-top: 2.5px solid var(--nav-coral);
+  border-top: 2.5px solid var(--rust);
 }
 
 .operational-summary dt {
@@ -1169,7 +1076,7 @@
 }
 
 .inventory-meter-loaned {
-  background: var(--nav-coral);
+  background: var(--rust);
 }
 
 .inventory-meter-hold {
@@ -1308,7 +1215,7 @@
 
 .recent-book-details:hover:not(:disabled) {
   background: transparent;
-  color: var(--nav-coral);
+  color: var(--rust);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -1367,9 +1274,7 @@
 
 /* Container Queries for Workspace Content */
 @container page (max-width: 68rem) {
-  .catalog-grid,
-  .discover-rec-grid,
-  .discover-cat-grid {
+  .catalog-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .recent-books {
@@ -1406,16 +1311,58 @@
   }
   .discover-search-cat-wrap {
     width: 100%;
+    min-width: 0;
     border-inline-end: 0;
     border-bottom: 1px solid var(--border-subtle);
     padding-inline-end: 0;
     padding-bottom: 4px;
   }
   .discover-search-cat {
+    max-width: 100%;
     width: 100%;
   }
+  .discover-search-input-wrap {
+    padding-inline: 4px;
+  }
+  .discover-search-input-wrap > svg {
+    display: none;
+  }
   .discover-search-submit {
-    width: 100%;
+    padding-inline: 12px;
+  }
+  .discover-search-input {
+    font-size: 1rem;
+  }
+  .discover-filter-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .discover-filter-row .catalog-select {
+    font-size: 0.875rem;
+    padding-inline: 6px;
+  }
+  .discover-rec-cover-btn {
+    padding: 12px;
+  }
+  .discover-rec-title,
+  .discover-rec-author {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .discover-rec-meta {
+    flex: 1;
+  }
+  .discover-rec-foot {
+    margin-top: auto;
+    align-items: start;
+    flex-direction: column;
+  }
+  .discover-rec-foot .recent-book-details {
+    min-height: 44px;
+  }
+  .discover-section-head {
+    flex-wrap: wrap;
+    gap: 8px;
   }
 }
 
@@ -1499,14 +1446,7 @@
     flex-wrap: wrap;
   }
   .page-content {
-    padding: 0 24px 48px;
-  }
-  .discover-hero-band {
-    margin-inline: -24px;
-    padding-inline: 24px;
-  }
-  .discover-hero-band::before {
-    border-bottom-left-radius: 28px;
+    padding: 24px 24px 48px;
   }
 }
 
@@ -1514,10 +1454,6 @@
   .topbar {
     padding: 12px 16px;
     gap: 10px;
-  }
-  .topbar::after,
-  .discover-hero-band::after {
-    display: none;
   }
   .topbar-title {
     font-size: 1.375rem;
@@ -1527,16 +1463,8 @@
     gap: 6px;
   }
   .page-content {
-    padding: 0 16px calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 32px);
+    padding: 16px 16px calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 32px);
     gap: 20px;
-  }
-  .discover-hero-band {
-    margin-inline: -16px;
-    padding-inline: 16px;
-  }
-  .discover-hero-band::before {
-    border-bottom-left-radius: 24px;
-    inset-block-end: 56px;
   }
   .bottom-nav {
     position: fixed;
@@ -1570,8 +1498,8 @@
     transition: color var(--duration-fast) var(--ease-out);
   }
   .bottom-nav-btn[aria-current='page'] {
-    border-top-color: var(--nav-coral);
-    color: var(--nav-coral);
+    border-top-color: var(--rust);
+    color: var(--rust);
     font-weight: 700;
   }
   .bottom-nav-badge {
@@ -1580,7 +1508,7 @@
     top: 2px;
     min-width: 16px;
     padding: 0 4px;
-    background: var(--nav-coral);
+    background: var(--danger-solid);
     color: #ffffff;
     font-size: 0.6875rem;
     font-weight: 600;
@@ -1601,8 +1529,13 @@
     gap: 10px;
   }
   .topbar-title {
-    font-size: 1.2rem;
+    font-size: clamp(1rem, 5vw, 1.2rem);
     overflow-wrap: anywhere;
+  }
+  .topbar-user-chip {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
   }
   .topbar-actions {
     flex-shrink: 0;
@@ -1626,11 +1559,27 @@
   .topbar:has(.topbar-actions .btn:not(.btn-icon)) .topbar-actions > .notif-bell-wrap + .btn-icon:last-child {
     margin-inline-start: 0;
   }
+  .topbar-actions .btn:not(.btn-icon, .topbar-scan) > svg {
+    display: none;
+  }
   .topbar-scan {
     width: 44px;
     padding-inline: 0;
   }
+  .topbar-actions:has(.topbar-scan) .topbar-user-chip {
+    display: none;
+  }
   .topbar-scan span {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .topbar-actions .btn-sm {
+    padding-inline: 8px;
+    font-size: var(--text-xs);
+  }
+  .topbar-actions:has(.btn-sm) .topbar-user-chip {
     display: none;
   }
 }

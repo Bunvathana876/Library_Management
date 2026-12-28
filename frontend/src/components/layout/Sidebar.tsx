@@ -159,9 +159,8 @@ export function Sidebar({
         <div className="sidebar-top">
           <div className="brand-block">
             <div className="brand-identity">
-              <div>
-                <div className="brand-name">Athenaeum</div>
-              </div>
+              <BookOpen size={28} aria-hidden="true" />
+              <span className="brand-name">Athenaeum</span>
             </div>
             <button
               type="button"
@@ -198,7 +197,7 @@ export function Sidebar({
                           >
                             <span className="nav-item-left">
                               <span className="nav-icon-circle" aria-hidden="true">
-                                <Icon size={15} />
+                                <Icon size={18} />
                               </span>
                               <span>{item.label}</span>
                             </span>
@@ -232,14 +231,14 @@ export function Sidebar({
                     title="Change password"
                   >
                     <span className="nav-icon-circle" aria-hidden="true">
-                      <KeyRound size={14} />
+                      <KeyRound size={18} />
                     </span>
                     <span>Password</span>
                   </button>
                 ) : null}
                 <button type="button" className="sidebar-utility-btn" onClick={logout}>
                   <span className="nav-icon-circle" aria-hidden="true">
-                    <LogOut size={14} />
+                    <LogOut size={18} />
                   </span>
                   <span>Sign Out</span>
                 </button>
@@ -247,7 +246,7 @@ export function Sidebar({
             ) : (
               <button type="button" className="sidebar-utility-btn" onClick={openSignInModal}>
                 <span className="nav-icon-circle" aria-hidden="true">
-                  <LogIn size={14} />
+                  <LogIn size={18} />
                 </span>
                 <span>Sign In</span>
               </button>
@@ -266,28 +265,6 @@ export function Sidebar({
               <span className="sidebar-user-meta">{formatRoleLabel(primaryRole)}</span>
             </div>
           ) : null}
-
-          <div className="sidebar-art-card" aria-hidden="true">
-            <div className="sidebar-art-tile">
-              <svg viewBox="0 0 112 112" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path
-                  d="M28 -6C34 28 60 58 26 118"
-                  stroke="#18191C"
-                  strokeWidth="1.25"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M92 -4C62 24 54 62 96 116"
-                  stroke="#18191C"
-                  strokeWidth="1.25"
-                  strokeLinecap="round"
-                />
-                <circle cx="42" cy="40" r="8" fill="#15181C" stroke="#FFFFFF" strokeWidth="3" />
-                <circle cx="76" cy="84" r="14" fill="#15181C" stroke="#FFFFFF" strokeWidth="2.5" />
-              </svg>
-            </div>
-            <span className="sidebar-art-caption">Book Library</span>
-          </div>
         </div>
       </aside>
     </>
