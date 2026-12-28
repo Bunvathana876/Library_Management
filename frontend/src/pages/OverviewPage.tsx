@@ -2,7 +2,9 @@ import { useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  CalendarClock,
   Camera,
+  BookmarkCheck,
   ChevronRight,
   LayoutGrid,
   Plus,
@@ -322,7 +324,7 @@ export function OverviewPage({
       {catalogError}
       <dl className="operational-summary" aria-label="Library metrics" aria-busy={loadingBooks || loadingStaff}>
         <div>
-          <dt>Available copies</dt>
+          <dt><BookOpen size={17} aria-hidden="true" /> Available copies</dt>
           <dd>{inventoryPending ? '—' : inventory.available ?? '—'}</dd>
           <small>
             {inventoryPending
@@ -333,19 +335,19 @@ export function OverviewPage({
           </small>
         </div>
         <div>
-          <dt>Active loans</dt>
+          <dt><Repeat size={17} aria-hidden="true" /> Active loans</dt>
           <dd>{displayStaff(activeLoans.length)}</dd>
           <small>Currently checked out</small>
         </div>
         <div data-attention={!staffPending && overdueLoans.length > 0 ? 'true' : undefined}>
-          <dt>Overdue loans</dt>
+          <dt><CalendarClock size={17} aria-hidden="true" /> Overdue loans</dt>
           <dd className={overdueLoans.length ? 'attention-number' : undefined}>
             {displayStaff(overdueLoans.length)}
           </dd>
-          <small>Return follow-up needed</small>
+          <small>Past the due date</small>
         </div>
         <div>
-          <dt>Ready for pickup</dt>
+          <dt><BookmarkCheck size={17} aria-hidden="true" /> Ready for pickup</dt>
           <dd>{displayStaff(readyHolds.length)}</dd>
           <small>
             {staffPending ? 'Reservations unavailable' : `${activeHolds.length} total reservations`}

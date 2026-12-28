@@ -127,7 +127,7 @@
   display: inline-flex;
 }
 
-.nav-item-btn[aria-current='page'] .nav-count {
+.nav-item-btn[aria-current='page'] .nav-count:not([data-tone='danger']) {
   background: rgb(127 127 127 / 24%);
   color: inherit;
 }
@@ -831,10 +831,7 @@
 }
 
 .page-intro h2 {
-  font-family: var(--font-display);
-  font-size: var(--text-display);
-  font-weight: 700;
-  line-height: 1.12;
+  font: 500 clamp(1.9rem, 4cqi, 2.75rem)/1.12 var(--font-book);
   letter-spacing: -0.025em;
 }
 
@@ -998,10 +995,14 @@
 }
 
 .operational-summary > div[data-attention='true'] {
-  border-top: 2.5px solid var(--rust);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
 }
 
 .operational-summary dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text-secondary);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -1018,7 +1019,8 @@
   color: var(--text-primary);
 }
 
-.operational-summary dd.attention-number {
+.operational-summary [data-attention] dt,
+dd.attention-number {
   color: var(--danger);
 }
 
@@ -1388,10 +1390,19 @@
   }
 }
 
-@container page (max-width: 24rem) {
+@container page (max-width: 34rem) {
   .operational-summary {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 10px;
+  }
+  .operational-summary > div {
+    padding: 14px 12px;
+  }
+  .operational-summary dt {
+    font-size: var(--text-xs);
+    gap: 4px;
+  }
+  .operational-summary small {
+    font-size: 0.75rem;
   }
   .operational-summary dd {
     font-size: 1.75rem;
@@ -1399,6 +1410,9 @@
 }
 
 @container page (max-width: 22rem) {
+  .operational-summary dt svg {
+    display: none;
+  }
   .catalog-toolbar-controls {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -9,6 +9,18 @@ html {
   scroll-padding-top: calc(var(--topbar-height) + var(--space-4));
 }
 
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-4));
+  }
+}
+
+@media (max-width: 640px) {
+  html:has(.topbar-actions .btn:not(.btn-icon)) {
+    scroll-padding-top: calc(2 * var(--topbar-height) + var(--space-4));
+  }
+}
+
 body {
   margin: 0;
   min-height: 100dvh;

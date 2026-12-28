@@ -64,7 +64,7 @@ export function MembershipClaims() {
     }
   }
   return (<>
-    <details
+    <details className="lookup-disclosure membership-claims"
       onToggle={(event) => {
         if (event.currentTarget.open) void refresh();
       }}
@@ -79,7 +79,7 @@ export function MembershipClaims() {
       </button>
       <p role="status">{message}</p>
       {claims.map((claim) => (
-        <section key={claim.id}>
+        <section className="form-stack" key={claim.id}>
           <h3>{claim.applicantName}</h3>
           <p>
             {claim.email} · Member {claim.memberId}
@@ -92,16 +92,18 @@ export function MembershipClaims() {
             />{' '}
             I checked this reader’s identity against member {claim.memberId}.
           </label>
-          <button
-            className="btn btn-primary"
-            disabled={busy || confirmed !== claim.id}
-            onClick={() => approve(claim)}
-          >
-            Approve membership
-          </button>
-          <button className="btn btn-secondary" disabled={busy} onClick={() => reject(claim)}>
-            Reject request
-          </button>
+          <div className="row-actions">
+            <button
+              className="btn btn-primary"
+              disabled={busy || confirmed !== claim.id}
+              onClick={() => approve(claim)}
+            >
+              Approve membership
+            </button>
+            <button className="btn btn-soft-danger" disabled={busy} onClick={() => reject(claim)}>
+              Reject request
+            </button>
+          </div>
         </section>
       ))}
     </details>
