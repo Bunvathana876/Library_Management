@@ -60,13 +60,13 @@ export function Discover() {
               type="search"
               name="search"
               defaultValue={search}
-              placeholder="Find the book you like..."
+              placeholder="Title or author"
             />
           </label>
           <label>
             Subject
             <select ref={subjectField} name="category" defaultValue={category}>
-              <option value="">All Categories</option>
+              <option value="">All subjects</option>
               {Array.from(
                 new Set([
                   ...(categories.result?.data || []),

@@ -270,7 +270,7 @@ export function BooksPage({
         {statusAnnouncement}
       </p>
 
-      <section className="discover-hero-band discover-hero-band--compact" aria-label="Library catalog summary and search">
+      <section className="discover-hero-band" aria-label="Library catalog summary and search">
         <div className="discover-hero-header">
           <div>
             <h2 className="discover-hero-title">Find your next read.</h2>
@@ -289,7 +289,6 @@ export function BooksPage({
           ) : null}
         </div>
 
-        {/* Floating White Pill Search Bar matching the reference Discover header */}
         <form
           className="discover-search-bar discover-search-bar--wide"
           role="search"
@@ -336,7 +335,7 @@ export function BooksPage({
               className="discover-search-input"
               enterKeyHint="search"
               aria-label="Search books by title, author, publisher, ISBN, or catalog ID"
-              placeholder="Find the book you like..."
+              placeholder="Title or author"
               value={searchQuery}
               onChange={(e) => {
                 onSearchChange(e.target.value);

@@ -2,7 +2,9 @@ import { useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  CalendarClock,
   Camera,
+  BookmarkCheck,
   ChevronRight,
   LayoutGrid,
   Plus,
@@ -116,20 +118,8 @@ export function OverviewPage({
     const featuredBooks = books.slice(0, 4);
     return (
       <>
-        <section
-          className={
-            featuredBooks.length > 0
-              ? 'discover-hero-band'
-              : 'discover-hero-band discover-hero-band--compact'
-          }
-          aria-labelledby="collection-heading"
-        >
-          <div className="discover-hero-header">
-            <div>
-              <p className="discover-hero-sub">A place for your next chapter.</p>
-            </div>
-          </div>
-
+        <section className="discover-hero-band" aria-labelledby="discover-heading">
+          <h2 className="discover-hero-title" id="discover-heading">A place for your next chapter.</h2>
           <form className="discover-search-bar" role="search" onSubmit={handleHeroSearch}>
             <div className="discover-search-cat-wrap">
               <label htmlFor="discover-hero-category" className="visually-hidden">
@@ -156,7 +146,7 @@ export function OverviewPage({
                 type="search"
                 className="discover-search-input"
                 aria-label="Find a book by title, author, or ISBN"
-                placeholder="Find the book you like..."
+                placeholder="Title or author"
                 value={heroQuery}
                 onChange={(e) => setHeroQuery(e.target.value)}
               />
@@ -166,9 +156,11 @@ export function OverviewPage({
               Search
             </button>
           </form>
+        </section>
 
+        <section aria-labelledby="collection-heading">
           <div className="discover-section-head">
-            <h3 id="collection-heading">Book Recommendations</h3>
+            <h3 id="collection-heading">From the collection</h3>
             <button
               type="button"
               className="discover-pill-btn"
@@ -243,7 +235,7 @@ export function OverviewPage({
         {categoryShelves.length > 0 ? (
           <section className="discover-cat-section" aria-labelledby="discover-category-heading">
             <div className="discover-section-head">
-              <h3 id="discover-category-heading">Book Category</h3>
+              <h3 id="discover-category-heading">Browse by subject</h3>
               <button
                 type="button"
                 className="discover-grid-icon-btn"
@@ -310,7 +302,7 @@ export function OverviewPage({
 
   return (
     <>
-      <section className="discover-hero-band discover-hero-band--compact">
+      <section className="discover-hero-band">
         <div className="discover-hero-header">
           <div>
             <div className="eyebrow">Circulation overview</div>
@@ -332,7 +324,7 @@ export function OverviewPage({
       {catalogError}
       <dl className="operational-summary" aria-label="Library metrics" aria-busy={loadingBooks || loadingStaff}>
         <div>
-          <dt>Available copies</dt>
+          <dt><BookOpen size={17} aria-hidden="true" /> Available copies</dt>
           <dd>{inventoryPending ? '—' : inventory.available ?? '—'}</dd>
           <small>
             {inventoryPending
@@ -343,19 +335,19 @@ export function OverviewPage({
           </small>
         </div>
         <div>
-          <dt>Active loans</dt>
+          <dt><Repeat size={17} aria-hidden="true" /> Active loans</dt>
           <dd>{displayStaff(activeLoans.length)}</dd>
           <small>Currently checked out</small>
         </div>
         <div data-attention={!staffPending && overdueLoans.length > 0 ? 'true' : undefined}>
-          <dt>Overdue loans</dt>
+          <dt><CalendarClock size={17} aria-hidden="true" /> Overdue loans</dt>
           <dd className={overdueLoans.length ? 'attention-number' : undefined}>
             {displayStaff(overdueLoans.length)}
           </dd>
-          <small>Return follow-up needed</small>
+          <small>Past the due date</small>
         </div>
         <div>
-          <dt>Ready for pickup</dt>
+          <dt><BookmarkCheck size={17} aria-hidden="true" /> Ready for pickup</dt>
           <dd>{displayStaff(readyHolds.length)}</dd>
           <small>
             {staffPending ? 'Reservations unavailable' : `${activeHolds.length} total reservations`}

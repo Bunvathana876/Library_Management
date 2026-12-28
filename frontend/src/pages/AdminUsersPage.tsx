@@ -373,9 +373,14 @@ export function AdminUsersPage() {
                     <tr key={acc.id}>
                       <th scope="row">
                         <div>
-                          <div className="session-account-email">{acc.email}</div>
+                          <div className="queue-row-top">
+                            <span className="session-account-email">{acc.email}</span>
+                            <StatusBadge tone={acc.enabled ? 'success' : 'neutral'}>
+                              {acc.enabled ? 'Enabled' : 'Disabled'}
+                            </StatusBadge>
+                          </div>
                           <div className="mono table-subline">
-                            Account #{acc.id} · {acc.enabled ? 'Enabled' : 'Disabled'}
+                            Account #{acc.id}
                             {isSelf ? ' · You' : ''}
                           </div>
                         </div>

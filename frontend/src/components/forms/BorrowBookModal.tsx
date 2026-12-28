@@ -104,6 +104,7 @@ export function BorrowBookModal({
     return () => controller.abort();
   }, [open, bookId]);
 
+  const selectedBook = open && availableBooks.find((book) => String(book.id) === bookId);
   const selectedMember = useMemo(
     () => members.find((m) => String(m.id) === memberId) ?? null,
     [members, memberId],
@@ -124,7 +125,7 @@ export function BorrowBookModal({
       if (!memberId) {
         collected.push({
           fieldId: 'borrow-member-select',
-          label: 'Borrower Member',
+          label: 'Borrower',
           message: 'Select a registered member.',
         });
       }
@@ -164,8 +165,8 @@ export function BorrowBookModal({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title="Issue New Book Loan"
-      subtitle="Checkout an available copy to a registered library member (14-day loan period)"
+      title="Issue a loan"
+      subtitle="Choose a book and a member for a 14-day loan."
     >
       <form ref={formRef} className="form-stack" onSubmit={handleSubmit} noValidate>
         <div className="modal-body form-stack">
@@ -210,7 +211,9 @@ export function BorrowBookModal({
               ) : null}
             </div>
             <span id="borrow-book-hint" className="field-hint">
-              Available titles and reserved pickups ready for checkout.
+              {selectedBook
+                ? `${selectedBook.title} · ${selectedBook.author}`
+                : 'Available titles and reserved pickups ready for checkout.'}
             </span>
             <select
               id="borrow-book-select"
@@ -242,7 +245,7 @@ export function BorrowBookModal({
                   const avail = b.availableCopies ?? (b.available ? 1 : 0);
                   return (
                     <option key={b.id} value={b.id}>
-                      #{b.id} — {b.title} ({avail}/{total} avail{b.reservedForPickup ? ', Hold Ready' : ''})
+                      #{b.id} · {avail}/{total} available{b.reservedForPickup ? ' · Hold ready' : ''} — {b.title}
                     </option>
                   );
                 })
@@ -279,10 +282,10 @@ export function BorrowBookModal({
 
           <div className="field">
             <label className="field-label" htmlFor="borrow-member-select">
-              Borrower Member
+              Borrower
             </label>
             <span id="borrow-member-hint" className="field-hint">
-              Choose the registered member borrowing this copy.
+              Check the member ID before confirming.
             </span>
             <select
               id="borrow-member-select"
@@ -300,7 +303,7 @@ export function BorrowBookModal({
               ) : (
                 members.map((m) => (
                   <option key={m.id} value={m.id}>
-                    #{m.id} — {m.fullName} ({m.activeLoanCount ?? 0} active loans
+                    #{m.id} — {m.fullName} ({m.activeLoanCount ?? 0} active {m.activeLoanCount === 1 ? 'loan' : 'loans'}
                     {(m.unpaidFinesTotal ?? 0) > 0
                       ? `, ${formatCurrency(m.unpaidFinesTotal)} fines`
                       : ''}

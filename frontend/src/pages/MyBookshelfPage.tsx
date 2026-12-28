@@ -301,7 +301,7 @@ export function MyBookshelfPage({
 
       <dl className="shelf-summary" aria-label="My bookshelf summary">
         <div><dt>Borrowed</dt><dd>{bookshelf.activeLoans.length}/{activeLimit}</dd></div>
-        <div><dt>Overdue</dt><dd>{overdueCount}</dd></div>
+        <div><dt>Overdue</dt><dd className={overdueCount ? 'attention-number' : undefined}>{overdueCount}</dd></div>
         <div><dt>Ready for pickup</dt><dd>{readyHolds.length}</dd></div>
         <div><dt>Unpaid fines</dt><dd>{formatCurrency(unpaidFinesTotal)}</dd></div>
       </dl>
@@ -413,7 +413,7 @@ export function MyBookshelfPage({
                               {loan.copyBarcode || formatCallNumber(loan.bookId)}
                             </span>
                             <StatusBadge tone={loan.overdue ? 'danger' : 'info'}>
-                              {loan.overdue ? `${loan.overdueDays ?? 0}d Overdue` : 'Checked Out'}
+                              {loan.overdue ? 'Overdue' : 'Checked Out'}
                             </StatusBadge>
                             {(loan.fineAmount ?? 0) > 0 ? (
                               <span className="badge badge-danger tabular-nums">
@@ -426,7 +426,7 @@ export function MyBookshelfPage({
                           </div>
                           <h3 className="highlight-title">{loan.bookTitle}</h3>
                           <p className="queue-row-sub">
-                            {loan.bookAuthor ? `${loan.bookAuthor} · ` : ''}
+                            {loan.bookAuthor && <span className="loan-author">{loan.bookAuthor}</span>}
                             Borrowed {formatCalendarDate(loan.borrowedOn)} · Due{' '}
                             <strong className="tabular-nums">{formatCalendarDate(loan.dueOn)}</strong>{' '}
                             ·{' '}

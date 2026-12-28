@@ -132,8 +132,8 @@ export function SignInModal({ open, onClose, initialMode = 'login', onAuthentica
       : borrowTitle
         ? `Sign in or create an account to borrow “${borrowTitle}”. You will confirm your loan next.`
         : mode === 'login'
-          ? 'Access your loans, reservations, and library account'
-          : 'Create a free borrower account to check out books and place holds';
+          ? 'Manage your loans and reservations.'
+          : 'Join for free to borrow books and place holds.';
 
   const submitLabel = submitting
     ? mode === 'forgot'

@@ -1,6 +1,6 @@
 .catalog-section,
 .catalog-page {
-  max-width: 86rem;
+  max-width: 100%;
   margin-inline: auto;
   padding: clamp(1.75rem, 3.5vw, 3rem) var(--gutter);
   color: var(--ink-dark);
@@ -18,11 +18,11 @@
 .catalog-detail h1 {
   margin: 0;
   letter-spacing: -0.025em;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.08;
 }
 .catalog-mast h2 {
-  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-size: clamp(2rem, 3.4vw, 3rem);
 }
 .catalog-mast a {
   display: inline-flex;
@@ -42,29 +42,20 @@
   color: var(--ink-dark);
 }
 
-/* Warm-Sand Discover Hero Band on /discover */
 .discover-band {
-  position: relative;
-  padding: clamp(24px, 3.5vw, 40px);
-  border-radius: 22px 22px 22px 42px;
-  background: var(--sand);
-  overflow: hidden;
-  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  align-items: center;
+  gap: 24px;
+  padding: clamp(24px, 3.5vw, 44px);
+  border-radius: 14px;
+  background: var(--sage);
   margin-bottom: 2rem;
-}
-.discover-band::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: min(30%, 300px);
-  background: var(--sand-deep);
-  z-index: -1;
-  pointer-events: none;
 }
 
 .catalog-intro h1,
 .catalog-detail h1 {
-  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-size: clamp(2.6rem, 4.4vw, 4rem);
 }
 .catalog-intro {
   display: flex;
@@ -79,22 +70,20 @@
   color: var(--ink-muted);
 }
 
-/* Floating White Pill Search Form */
 .catalog-search {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 1.5rem;
-  max-width: 720px;
-  padding: 8px;
+  border: 1px solid #c9d2c5;
+  padding: 12px;
   border-radius: 14px;
   background: var(--surface);
   box-shadow: 0 12px 28px rgb(20 22 24 / 0.07);
 }
 .catalog-search label {
   display: grid;
-  gap: 2px;
+  gap: 6px;
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -102,10 +91,10 @@
   color: var(--ink-muted);
   flex: 1 1 11rem;
   min-width: 0;
-  padding-inline: 8px;
+  padding-inline: 0;
 }
 .catalog-search label:first-child {
-  flex: 2.2 1 16rem;
+  flex: 2 1 12rem;
 }
 .catalog-search input,
 .catalog-search select,
@@ -114,7 +103,7 @@
   min-height: 42px;
   border-radius: 10px;
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   transition:
     border-color 140ms var(--ease-out),
     box-shadow 140ms var(--ease-out),
@@ -123,8 +112,9 @@
 }
 .catalog-search input,
 .catalog-search select {
-  border: 1px solid transparent;
-  padding: 6px 4px;
+  border: 1px solid var(--rule);
+  padding: 6px 8px;
+  min-width: 0;
   background: transparent;
   color: var(--ink-dark);
   width: 100%;
@@ -135,7 +125,6 @@
   outline: 2px solid transparent;
   border-color: var(--ink);
   background: var(--pedestal);
-  padding-inline: 8px;
 }
 .catalog-search button,
 .catalog-action {
@@ -181,10 +170,10 @@
 }
 .catalog-cover {
   position: relative;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1.05;
   background: transparent;
   border-radius: 14px;
-  padding: 10px 16px 0;
+  padding: 8% 20%;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -193,9 +182,9 @@
 .catalog-cover::before {
   content: "";
   position: absolute;
-  inset: 34% 0 0 0;
+  inset: 0;
   border-radius: 14px;
-  background: var(--pedestal);
+  background: var(--sand);
   z-index: -1;
   transition: background-color 180ms var(--ease-out);
 }
@@ -203,7 +192,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: 2px 6px 6px 2px;
   box-shadow: 0 18px 34px -10px rgb(25 22 18 / 0.26);
 }
 .catalog-cover img,
@@ -240,21 +229,31 @@
   padding: 12% 11% 11% 12%;
   background: var(--cloth, #153e36);
   color: #f8f5ec;
-  border-radius: 12px;
+  border-radius: 2px 6px 6px 2px;
   box-shadow: 0 18px 34px -10px rgb(25 22 18 / 0.26);
 }
 .catalog-cloth span {
-  font-size: clamp(10px, 1vw, 12px);
+  font-size: clamp(9px, 9cqi, 12px);
+  overflow-wrap: anywhere;
   line-height: 1.25;
   opacity: 0.85;
 }
 .catalog-cloth b {
-  font: 700 clamp(15px, 18cqi, 28px) / 1.12 var(--display);
+  font: 400 clamp(12px, 19cqi, 32px) / 1.03 var(--serif);
   margin-top: 8%;
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+@container (width < 58px) {
+  .catalog-cloth span {
+    display: none;
+  }
+  .catalog-cloth b {
+    font-size: 21cqi;
+  }
 }
 .cover-imprint {
   position: absolute;
@@ -279,29 +278,39 @@
   inset: 17%;
 }
 .tone-1 .catalog-cloth {
-  --cloth: #ee6748;
+  --cloth: #994431;
   color: #ffffff;
 }
 .tone-2 .catalog-cloth {
-  --cloth: #f0ca28;
+  --cloth: #e5bc72;
   color: #15181c;
 }
 .tone-3 .catalog-cloth {
-  --cloth: #231a1a;
+  --cloth: #283b51;
   color: #f4ece1;
 }
 .catalog-book h2,
 .catalog-book h3 {
   margin: 0.9rem 0 0.2rem;
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font: 400 clamp(1.35rem, 2vw, 1.7rem)/1.15 var(--serif);
   letter-spacing: -0.015em;
-  line-height: 1.25;
 }
 .catalog-grid p {
   margin: 0.15rem 0 0.25rem;
   font-size: 0.875rem;
   color: var(--ink-muted);
+}
+.catalog-grid small::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--rust);
+}
+.catalog-grid small.available::before {
+  background: #35735a;
 }
 .catalog-grid small,
 .catalog-count {
@@ -369,6 +378,10 @@
   padding: 0.7rem 0;
   border-top: 1px solid var(--rule);
 }
+.catalog-detail dt {
+  font-weight: 700;
+  color: var(--ink-muted);
+}
 .catalog-detail dd {
   margin: 0;
 }
@@ -400,20 +413,26 @@
   margin-bottom: 1.25rem;
 }
 
+@media (max-width: 1140px) {
+  .discover-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 980px) {
-  .catalog-grid {
+  .discovery .catalog-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 760px) {
   .discover-band {
     padding: 20px;
-    border-radius: 18px 18px 18px 28px;
+    gap: 16px;
   }
-  .discover-band::after {
-    display: none;
+  .catalog-search button {
+    flex: 1 0 100%;
   }
-  .catalog-grid {
+  .catalog-grid,
+  .discovery .catalog-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.5rem 1rem;
   }

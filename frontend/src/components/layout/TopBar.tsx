@@ -1,6 +1,5 @@
 import {
   Camera,
-  ChevronDown,
   LogIn,
   Menu,
   Moon,
@@ -183,13 +182,13 @@ export function TopBar({
                 type="button"
                 className="topbar-user-chip"
                 onClick={onNavigateBookshelf}
+                aria-label={`Open My Bookshelf for ${friendlyName}`}
                 title={user.email}
               >
                 <span className="topbar-avatar" aria-hidden="true">
                   {avatarInitial}
                 </span>
                 <span className="topbar-user-name">{friendlyName}</span>
-                <ChevronDown size={14} aria-hidden="true" />
               </button>
             ) : null}
             {onRefreshNotifications &&
