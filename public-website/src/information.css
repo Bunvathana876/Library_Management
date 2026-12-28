@@ -24,7 +24,8 @@
   max-width: 62ch;
 }
 .info-page .info-lede {
-  font-size: 1rem;
+  font-size: 1.125rem;
+  color: var(--ink-muted);
 }
 .info-about,
 .info-split {
@@ -84,8 +85,8 @@
 .info-faq summary {
   font: inherit;
   font-size: 1rem;
-  font-weight: 500;
-  padding: 15px 6px;
+  font-weight: 700;
+  padding: 20px 8px;
   border-radius: 6px;
   cursor: pointer;
   transition: color 140ms var(--ease-out);
@@ -97,7 +98,8 @@
   color: var(--rust);
 }
 .info-faq p {
-  margin: 0 0 22px;
+  color: var(--ink-muted);
+  margin: 0 8px 24px;
 }
 .info-help {
   display: flex;
@@ -208,10 +210,11 @@
 .contact-details dt {
   font-size: 13px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 .contact-details dd {
   margin: 0;
+  overflow-wrap: anywhere;
   line-height: 1.5;
 }
 .contact-details dd a {
@@ -228,6 +231,9 @@
   margin-bottom: 10px;
 }
 @media (max-width: 720px) {
+  .contact-details > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .info-page.questions,
   .info-page.loan-guide,
   .story .info-about,

@@ -101,7 +101,7 @@ export function BookList({
             <Heading>{book.title}</Heading>
           </Link>
           <p>{book.author}</p>
-          <small>
+          <small className={book.available ? "available" : undefined}>
             {book.available ? "Available to borrow" : "Currently unavailable"}
           </small>
         </li>

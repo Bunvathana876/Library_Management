@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Search } from "lucide-react";
 import { Cover, FeaturedShelf, useCatalog } from "./Shelf";
 import { booksPath, latestAccessions, type Book } from "./catalogApi";
 import { joinUrl, loginUrl } from "./MemberLinks";
@@ -44,26 +44,32 @@ export function Home() {
     <>
       <section className="edition">
         <header className="edition-heading">
-          <div>
-            <p className="edition-label">Athenaeum reading room</p>
-            <h1>A little discovery.<br /><em>A world of books.</em></h1>
+          <p className="edition-label">Library &amp; reading room</p>
+          <h1>Find your next<br /><em>favorite book.</em></h1>
+          <form className="edition-search" role="search" action="/discover">
+            <Search aria-hidden="true" size={20} />
+            <input type="search" name="search" aria-label="Search by title or author" placeholder="Title or author" />
+            <button className="button">Search</button>
+          </form>
+          <div className="edition-links">
+            <Link className="under" to="/discover">Browse the catalog <ArrowRight /></Link>
+            <a className="under" href={loginUrl}>My bookshelf <ArrowUpRight /></a>
           </div>
-          <Link className="under" to="/discover">Browse the catalog <ArrowRight /></Link>
         </header>
-        <div className="edition-spread">
-          <div className="edition-photo"><Photograph reading primary /></div>
-          <div className="edition-feature">
-            <p className="edition-label">{featured ? "Latest arrival" : "The collection"}</p>
-            <h2>{featured?.title ?? "Explore the shelves"}</h2>
-            <p>{featured ? featured.author : "Find your next read in the library catalog."}</p>
-            <Link className="button" to={featured ? "/discover/" + featured.id : "/discover"}>
-              {featured ? "View book" : "Browse books"} <ArrowRight />
+        <div className="edition-photo">
+          <Photograph reading primary />
+          {featured && (
+            <Link className="edition-feature" to={"/discover/" + featured.id}>
+              <Cover book={featured} priority />
+              <div>
+                <p className="edition-label">Latest arrival</p>
+                <h2>{featured.title}</h2>
+                <p>{featured.author}</p>
+              </div>
+              <ArrowUpRight aria-hidden="true" size={20} />
             </Link>
-          </div>
-          {featured && <Link className="edition-cover" to={"/discover/" + featured.id}
-            aria-label={`View ${featured.title}`}><Cover book={featured} priority /></Link>}
+          )}
         </div>
-        <a className="edition-shelf-link" href={loginUrl}>My bookshelf <ArrowUpRight size={16} /></a>
       </section>
       <div className="shelf-wrap">
         <FeaturedShelf {...catalog} />
@@ -71,7 +77,7 @@ export function Home() {
       {categoryShelves.length > 0 && (
         <section className="home-categories" aria-labelledby="home-category-heading">
           <header className="catalog-mast">
-            <h2 id="home-category-heading">Book Category</h2>
+            <h2 id="home-category-heading">Browse by subject</h2>
             <Link to="/discover">
               All categories <span aria-hidden="true">›</span>
             </Link>
