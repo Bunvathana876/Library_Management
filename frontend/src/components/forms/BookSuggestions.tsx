@@ -40,8 +40,8 @@ export function SuggestBookForm({ initialTitle, onClose }: { initialTitle: strin
     <ModalDialog open size="sm" title="Suggest a Book" subtitle="A librarian will review your suggestion." onClose={onClose}>
       <form onSubmit={submit}>
         <div className="modal-body form-stack">
-          <label>Title<input className="input-control" required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} /></label>
-          <label>Author<input className="input-control" data-dialog-autofocus required maxLength={150} value={author} onChange={e => setAuthor(e.target.value)} /></label>
+          <label className="field field-label">Title<input className="input-control" required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} /></label>
+          <label className="field field-label">Author<input className="input-control" data-dialog-autofocus required maxLength={150} value={author} onChange={e => setAuthor(e.target.value)} /></label>
           {error && <p className="alert alert-danger" role="alert">{error}</p>}
         </div>
         <div className="modal-footer">

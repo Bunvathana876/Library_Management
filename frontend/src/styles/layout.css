@@ -1559,21 +1559,21 @@ dd.attention-number {
   .topbar-actions .quick-search-trigger {
     display: none;
   }
-  .topbar:has(.topbar-actions .btn:not(.btn-icon)) .topbar-left {
+  .topbar:has(.topbar-actions > .btn:not(.btn-icon)) .topbar-left {
     flex: 1 1 100%;
   }
-  .topbar:has(.topbar-actions .btn:not(.btn-icon)) .topbar-actions {
+  .topbar:has(.topbar-actions > .btn:not(.btn-icon)) .topbar-actions {
     width: 100%;
     margin-inline-start: 0;
     justify-content: flex-start;
   }
-  .topbar:has(.topbar-actions .btn:not(.btn-icon)) .topbar-actions > :is(.notif-bell-wrap, .btn-icon:last-child) {
+  .topbar:has(.topbar-actions > .btn:not(.btn-icon)) .topbar-actions > :is(.notif-bell-wrap, .btn-icon:last-child) {
     margin-inline-start: auto;
   }
-  .topbar:has(.topbar-actions .btn:not(.btn-icon)) .topbar-actions > .notif-bell-wrap + .btn-icon:last-child {
+  .topbar:has(.topbar-actions > .btn:not(.btn-icon)) .topbar-actions > .notif-bell-wrap + .btn-icon:last-child {
     margin-inline-start: 0;
   }
-  .topbar-actions .btn:not(.btn-icon, .topbar-scan) > svg {
+  .topbar-actions > .btn:not(.btn-icon, .topbar-scan) > svg {
     display: none;
   }
   .topbar-scan {
@@ -1589,11 +1589,11 @@ dd.attention-number {
 }
 
 @media (max-width: 359px) {
-  .topbar-actions .btn-sm {
+  .topbar-actions > .btn-sm {
     padding-inline: 8px;
     font-size: var(--text-xs);
   }
-  .topbar-actions:has(.btn-sm) .topbar-user-chip {
+  .topbar-actions:has(> .btn-sm) .topbar-user-chip {
     display: none;
   }
 }

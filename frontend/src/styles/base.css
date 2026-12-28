@@ -16,7 +16,7 @@ html {
 }
 
 @media (max-width: 640px) {
-  html:has(.topbar-actions .btn:not(.btn-icon)) {
+  html:has(.topbar-actions > .btn:not(.btn-icon)) {
     scroll-padding-top: calc(2 * var(--topbar-height) + var(--space-4));
   }
 }
